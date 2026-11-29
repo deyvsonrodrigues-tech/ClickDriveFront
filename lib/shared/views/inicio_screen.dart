@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../features/academico/services/avaliacao_service_local.dart';
+import '../../features/academico/services/questao_service_local.dart';
+import '../../features/academico/services/simulado_service_local.dart';
+import '../../features/academico/views/avaliacoes_screen.dart';
+import '../../features/academico/views/banco_questoes_screen.dart';
 import '../../features/academico/views/dicas_screen.dart';
-import '../../features/aulas/models/aula.dart';
+import '../../features/academico/views/simulados_screen.dart';
 import '../../features/aulas/services/aula_service_local.dart';
 import '../../features/aulas/views/agenda_instrutor_screen.dart';
 import '../../features/aulas/views/disponibilidade_screen.dart';
@@ -10,17 +15,32 @@ import '../../features/aulas/views/widgets/aulas_widgets.dart';
 import '../view_models/inicio_view_model.dart';
 
 class InicioScreen extends StatefulWidget {
-  const InicioScreen({super.key, this.service});
+  const InicioScreen({
+    super.key,
+    this.service,
+    this.questoes,
+    this.simulados,
+    this.avaliacoes,
+  });
 
   final AulaServiceLocal? service;
+  final QuestaoServiceLocal? questoes;
+  final SimuladoServiceLocal? simulados;
+  final AvaliacaoServiceLocal? avaliacoes;
 
   @override
   State<InicioScreen> createState() => _InicioScreenState();
 }
 
 class _InicioScreenState extends State<InicioScreen> {
-  // Instância compartilhada pelas telas de aulas durante a demonstração
+  // Instâncias compartilhadas pelas telas durante a demonstração: o banco de
+  // questões alimenta os simulados e as avaliações usam as aulas da agenda.
   late final AulaServiceLocal _service = widget.service ?? AulaServiceLocal();
+  late final _questoes = widget.questoes ?? QuestaoServiceLocal();
+  late final _simulados =
+      widget.simulados ?? SimuladoServiceLocal(questoes: _questoes);
+  late final _avaliacoes =
+      widget.avaliacoes ?? AvaliacaoServiceLocal(aulas: _service);
   final _viewModel = InicioViewModel();
 
   @override
@@ -50,17 +70,23 @@ class _InicioScreenState extends State<InicioScreen> {
             texto: 'Demonstração com dados fictícios. Escolha um perfil para experimentar. As alterações duram até reiniciar o aplicativo.',
           ),
           const SizedBox(height: 16),
-          SegmentedButton<PerfilAulas>(
+          SegmentedButton<PerfilMenu>(
+            showSelectedIcon: false,
             segments: const [
               ButtonSegment(
-                value: PerfilAulas.aluno,
+                value: PerfilMenu.aluno,
                 label: Text('Aluno'),
                 icon: Icon(Icons.school_outlined),
               ),
               ButtonSegment(
-                value: PerfilAulas.instrutor,
+                value: PerfilMenu.instrutor,
                 label: Text('Instrutor'),
                 icon: Icon(Icons.directions_car_outlined),
+              ),
+              ButtonSegment(
+                value: PerfilMenu.admin,
+                label: Text('Admin'),
+                icon: Icon(Icons.admin_panel_settings_outlined),
               ),
             ],
             selected: {_viewModel.perfil},
@@ -97,7 +123,29 @@ class _InicioScreenState extends State<InicioScreen> {
                 ),
               ),
             ),
-          ] else ...[
+            _entrada(
+              'Avaliar aulas',
+              'Dê uma nota para as aulas concluídas',
+              Icons.star_outline_rounded,
+              () => _abrir(
+                AvaliacoesScreen(
+                  service: _avaliacoes,
+                  sessao: _viewModel.sessao,
+                ),
+              ),
+            ),
+            _entrada(
+              'Simulados',
+              'Treine para a prova teórica do DETRAN',
+              Icons.quiz_outlined,
+              () => _abrir(
+                SimuladosScreen(
+                  service: _simulados,
+                  alunoId: _viewModel.sessao.usuarioId,
+                ),
+              ),
+            ),
+          ] else if (_viewModel.ehInstrutor) ...[
             _entrada(
               'Solicitações de aula',
               'Analise, aceite ou recuse solicitações',
@@ -119,6 +167,24 @@ class _InicioScreenState extends State<InicioScreen> {
                   sessao: _viewModel.sessao,
                 ),
               ),
+            ),
+            _entrada(
+              'Avaliações recebidas',
+              'Notas e comentários dos alunos',
+              Icons.star_outline_rounded,
+              () => _abrir(
+                AvaliacoesScreen(
+                  service: _avaliacoes,
+                  sessao: _viewModel.sessao,
+                ),
+              ),
+            ),
+          ] else ...[
+            _entrada(
+              'Banco de questões',
+              'Cadastre e edite as questões dos simulados',
+              Icons.library_books_outlined,
+              () => _abrir(BancoQuestoesScreen(service: _questoes)),
             ),
           ],
           const SizedBox(height: 16),
