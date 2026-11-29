@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/dicas/dicas_screen.dart';
+import 'shared/inicio_screen.dart';
 
 void main() {
   runApp(const ClickDriveApp());
@@ -22,8 +22,7 @@ class ClickDriveApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      // Enquanto login e navegação por perfil não existem, abre direto nas dicas.
-      home: const DicasScreen(),
+      home: const InicioScreen(),
     );
   }
 }
