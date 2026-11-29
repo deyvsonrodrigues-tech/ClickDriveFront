@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'shared/inicio_screen.dart';
+import 'core/tema.dart';
+import 'shared/views/inicio_screen.dart';
 
 void main() {
   runApp(const ClickDriveApp());
@@ -11,17 +12,11 @@ class ClickDriveApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const corBase = Color(0xFF1E5AA8);
     return MaterialApp(
       title: 'ClickDrive',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: corBase)),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: corBase,
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: AppTema.claro,
+      darkTheme: AppTema.escuro,
       home: const InicioScreen(),
     );
   }

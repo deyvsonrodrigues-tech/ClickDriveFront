@@ -1,7 +1,7 @@
 import 'package:clickdrive_front/features/aulas/data/aulas_ficticias.dart';
 import 'package:clickdrive_front/features/aulas/models/aula.dart';
 import 'package:clickdrive_front/features/aulas/services/aula_service_local.dart';
-import 'package:clickdrive_front/shared/inicio_screen.dart';
+import 'package:clickdrive_front/shared/views/inicio_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

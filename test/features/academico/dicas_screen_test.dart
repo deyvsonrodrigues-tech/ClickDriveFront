@@ -1,7 +1,7 @@
-import 'package:clickdrive_front/models/categoria_dica.dart';
-import 'package:clickdrive_front/models/dica.dart';
-import 'package:clickdrive_front/screens/dicas/dicas_screen.dart';
-import 'package:clickdrive_front/services/dica_service.dart';
+import 'package:clickdrive_front/features/academico/models/categoria_dica.dart';
+import 'package:clickdrive_front/features/academico/models/dica.dart';
+import 'package:clickdrive_front/features/academico/views/dicas_screen.dart';
+import 'package:clickdrive_front/features/academico/services/dica_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

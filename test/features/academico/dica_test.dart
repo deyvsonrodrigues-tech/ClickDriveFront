@@ -1,4 +1,4 @@
-import 'package:clickdrive_front/models/dica.dart';
+import 'package:clickdrive_front/features/academico/models/dica.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

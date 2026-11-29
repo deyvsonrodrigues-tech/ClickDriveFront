@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../models/dica.dart';
+import '../models/dica.dart';
 
 class DicaDetalheScreen extends StatelessWidget {
   const DicaDetalheScreen({super.key, required this.dica});

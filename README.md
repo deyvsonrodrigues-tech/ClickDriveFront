@@ -117,3 +117,24 @@ lib/
     ├── usuario/   # Telas e serviços do DEV 1
     ├── aulas/     # Telas e serviços do DEV 2
     └── academico/ # Telas e serviços do DEV 3
+```
+
+### Arquitetura MVVM
+
+Cada feature (e o `shared/`) segue o padrão **Model–View–ViewModel**:
+
+```text
+features/<feature>/
+├── models/        # Model: entidades (ex.: Aula, Dica)
+├── data/          # Model: dados fictícios usados enquanto não há API
+├── services/      # Model: regras e acesso aos dados (local hoje, API depois)
+├── view_models/   # ViewModel: estado da tela e ações (ChangeNotifier)
+└── views/         # View: telas que só desenham o estado do ViewModel
+    └── widgets/   # View: componentes visuais reutilizados pelas telas
+```
+
+Regras:
+- A **View** cria o seu ViewModel, escuta com `ListenableBuilder` e repassa os eventos (toques, textos). Navegação, diálogos e `SnackBar` ficam na View.
+- O **ViewModel** não importa `material.dart` nem conhece widgets; chama os services, guarda o estado e avisa a View com `notifyListeners()`.
+- Os **services** não conhecem a interface. Trocar o service local pelo da API não muda Views nem ViewModels.
+- Todo ViewModel tem testes de unidade em `test/features/<feature>/`.

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/dica.dart';
+import '../../models/dica.dart';
 
 class DicaCard extends StatelessWidget {
   const DicaCard({super.key, required this.dica, this.onTap});

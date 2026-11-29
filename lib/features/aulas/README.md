@@ -14,7 +14,7 @@ A atribuição vem do [README do frontend](https://github.com/pedroh-1/ClickDriv
 | Gerenciar disponibilidade | RF12 / REQ-012 | UC09 | Início → Instrutor → Disponibilidade → Adicionar horário / Editar / Remover |
 | Aceitar ou recusar aulas | RF13 / REQ-013 | UC08 | Início → Instrutor → Solicitações de aula → detalhes → Aceitar / Recusar |
 
-O PDF local `modelo_de_negocios (5).pdf` é a Especificação de Requisitos de Software, versão 1.0. Foram consultadas as seções 3.1, 5.1, 5.2, 7.1 e 8: páginas físicas 10–11, 24–30, 38–40 e 62–66; protótipos das figuras 37–40 nas páginas físicas 69–71. O documento original permanece intacto e não versionado.
+O PDF [`docs/modelo_de_negocios.pdf`](../../../docs/modelo_de_negocios.pdf) é a Especificação de Requisitos de Software, versão 1.0. Foram consultadas as seções 3.1, 5.1, 5.2, 7.1 e 8: páginas físicas 10–11, 24–30, 38–40 e 62–66; protótipos das figuras 37–40 nas páginas físicas 69–71. O documento original permanece intacto.
 
 Antes da implementação, o frontend continha apenas Dicas, com `StatefulWidget`/`setState`, serviços locais, `Navigator`/`MaterialPageRoute`, Material e tema claro/escuro baseado em `0xFF1E5AA8`. Esses padrões foram mantidos, incluindo margens de 16 px e largura máxima de 720 px. O destino `lib/features/aulas/` segue a divisão prevista no README, sem mover o trabalho dos demais desenvolvedores. A única mudança no código existente é o ponto inicial em `lib/main.dart`.
 
@@ -42,10 +42,11 @@ O serviço valida vínculos por perfil e ID em consultas de aulas e ações. O s
 - `data/`: sessões, instrutores e registros fictícios com datas relativas ao dia de execução.
 - `models/`: aula, estados, sessão demonstrativa e disponibilidade.
 - `services/`: regras locais e relógio injetável para testar prazos.
-- `screens/`: agenda, solicitação, histórico/solicitações, detalhes, disponibilidade e editor.
-- `widgets/`: estrutura de página, avisos, cards, estados e formatação.
-- `lib/shared/inicio_screen.dart`: menu mínimo com entradas por perfil e acesso preservado a Dicas.
-- `test/features/aulas/`: regras de conflito, prazo, isolamento, transições e fluxos de navegação.
+- `view_models/`: estado e ações de cada tela (MVVM), sem dependência de widgets.
+- `views/`: agenda, solicitação, histórico/solicitações, detalhes, disponibilidade e editor.
+- `views/widgets/`: estrutura de página, avisos, cards, estados e formatação.
+- `lib/shared/views/inicio_screen.dart` e `lib/shared/view_models/inicio_view_model.dart`: menu mínimo com entradas por perfil e acesso preservado a Dicas.
+- `test/features/aulas/`: regras de conflito, prazo, isolamento, transições, ViewModels e fluxos de navegação.
 
 Verificação inicial, antes das alterações: `flutter analyze` sem problemas e os 9 testes existentes aprovados.
 

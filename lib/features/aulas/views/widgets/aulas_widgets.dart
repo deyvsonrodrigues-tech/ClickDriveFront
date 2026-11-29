@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/aula.dart';
+import '../../models/aula.dart';
 
 const diasSemana = [
   'Segunda-feira',
