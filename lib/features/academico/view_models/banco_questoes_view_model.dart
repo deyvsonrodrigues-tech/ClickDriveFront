@@ -12,10 +12,39 @@ class BancoQuestoesViewModel extends ChangeNotifier {
   String? _categoria;
   String _busca = '';
   String? _erro;
+  Questao? _selecionada;
+  bool _criando = false;
 
   String? get categoria => _categoria;
   String? get erro => _erro;
   int get totalNoBanco => _service.listar().length;
+
+  /// Questões de cada categoria (para os filtros).
+  int quantidade(String categoria) =>
+      _service.listar().where((q) => q.categoria == categoria).length;
+
+  /// Em telas largas, a questão aberta no painel ao lado da lista.
+  Questao? get selecionada => _selecionada;
+  bool get criando => _criando;
+  bool get editorAberto => _criando || _selecionada != null;
+
+  void selecionar(Questao questao) {
+    _selecionada = questao;
+    _criando = false;
+    notifyListeners();
+  }
+
+  void novaQuestao() {
+    _selecionada = null;
+    _criando = true;
+    notifyListeners();
+  }
+
+  void fecharEditor() {
+    _selecionada = null;
+    _criando = false;
+    notifyListeners();
+  }
 
   List<Questao> get questoes {
     final termo = _busca.trim().toLowerCase();
@@ -42,6 +71,7 @@ class BancoQuestoesViewModel extends ChangeNotifier {
   bool remover(Questao questao) {
     try {
       _service.remover(questao.id);
+      if (_selecionada?.id == questao.id) _selecionada = null;
       _erro = null;
       return true;
     } on RegraAcademicaException catch (erro) {
@@ -52,9 +82,18 @@ class BancoQuestoesViewModel extends ChangeNotifier {
     }
   }
 
-  /// Recarrega após voltar do editor.
-  void atualizar() {
+  /// Recarrega após voltar do editor; a seleção passa a apontar para a
+  /// versão salva da questão (ou some, se foi excluída).
+  void atualizar({int? idSalvo}) {
     _erro = null;
+    final id = idSalvo ?? _selecionada?.id;
+    _criando = false;
+    _selecionada = null;
+    if (id != null) {
+      for (final questao in _service.listar()) {
+        if (questao.id == id) _selecionada = questao;
+      }
+    }
     notifyListeners();
   }
 }

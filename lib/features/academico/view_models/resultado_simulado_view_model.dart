@@ -29,6 +29,14 @@ class ResultadoSimuladoViewModel {
   bool get aprovado => simulado.aprovado ?? false;
   int get acertos => simulado.pontuacao ?? 0;
   int get total => simulado.total;
+  int get erros => total - acertos;
+  DateTime? get data => simulado.dataRealizacao;
+  double get fracao => simulado.percentual;
+  String get mensagem => aprovado
+      ? 'Você passou do mínimo de 70% '
+            '(${SimuladoServiceLocal.acertosParaAprovar} de $total questões).'
+      : 'Faltou pouco: são necessários '
+            '${SimuladoServiceLocal.acertosParaAprovar} acertos de $total (70%).';
   String get situacao => aprovado ? 'Aprovado' : 'Reprovado';
   String get percentual => '${(simulado.percentual * 100).round()}%';
   String get regra =>

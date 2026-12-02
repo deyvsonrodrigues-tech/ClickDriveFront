@@ -21,7 +21,10 @@ Implementação local (sem HTTP), no padrão MVVM do projeto. Os dados ficam em 
 
 - `lib/shared/views/inicio_screen.dart` cria uma única instância de cada service: o banco de questões do Admin alimenta os simulados do aluno, e as avaliações usam as aulas de `AulaServiceLocal` (módulo de aulas). Assim, o que um perfil faz aparece para o outro sem reiniciar o app.
 - O menu ganhou o perfil demonstrativo **Admin** (não é autenticação).
-- As telas reutilizam `AulasPagina`, `AvisoAulas` e `confirmarAcaoAula` de `features/aulas/views/widgets/` para manter o mesmo visual.
+- As telas usam o novo design (proposta de UI aprovada) com os componentes compartilhados de `lib/shared/views/widgets/ui.dart`.
+- Avaliar aula abre como painel inferior (bottom sheet) sobre a lista.
+- Simulado em modo de foco: barras de progresso tocáveis para pular entre questões, alternativas com letras e rodapé Anterior/Próxima. O resultado tem anel de acertos e revisão que já abre as questões erradas; "Fazer novo simulado" sorteia outro direto.
+- Banco de questões: no celular o editor abre em tela cheia; a partir de 960 px de largura, lista e editor ficam lado a lado.
 
 ## Limitações conhecidas
 
@@ -35,5 +38,5 @@ Implementação local (sem HTTP), no padrão MVVM do projeto. Os dados ficam em 
 - `data/`: dicas e banco inicial de 12 questões.
 - `services/`: regras locais (`QuestaoServiceLocal`, `SimuladoServiceLocal`, `AvaliacaoServiceLocal`, `DicaServiceLocal`) e `RegraAcademicaException`.
 - `view_models/`: um por tela, sem dependência de widgets.
-- `views/` e `views/widgets/`: telas e componentes (cards de dica, estrelas).
+- `views/` e `views/widgets/`: telas e componentes (dica em destaque/linha, estrelas, anel de progresso), no novo design e usando os componentes de `lib/shared/views/widgets/ui.dart`.
 - Testes em `test/features/academico/`: regras dos services, ViewModels e fluxos completos pela interface (aluno faz simulado; aluno avalia e instrutor vê; admin cadastra questão).

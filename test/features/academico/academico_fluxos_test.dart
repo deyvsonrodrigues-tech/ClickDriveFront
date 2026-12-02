@@ -95,11 +95,15 @@ void main() {
     await tocarTexto(tester, 'Ver resultado');
 
     expect(find.text('Aprovado'), findsOneWidget);
-    expect(find.text('5 de 5 acertos • 100%'), findsOneWidget);
+    expect(find.text('5/5'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.textContaining('Você passou do mínimo de 70%'), findsOneWidget);
 
     await tocarTexto(tester, 'Voltar aos simulados');
-    expect(find.text('5 de 5 acertos • Aprovado'), findsOneWidget);
-    expect(find.text('1 simulado(s) • 1 aprovação(ões)'), findsOneWidget);
+    expect(find.text('5 de 5 acertos'), findsOneWidget);
+    expect(find.text('Aprovado'), findsOneWidget);
+    expect(find.text('5/5'), findsOneWidget); // melhor nota
+    expect(find.text('Aprovações'), findsOneWidget);
   });
 
   testWidgets('sair do simulado iniciado pede confirmação', (tester) async {
@@ -109,8 +113,7 @@ void main() {
     final primeira = simulados.buscar(1, 1).questoes.first;
     await tocar(tester, find.textContaining(primeira.opcoes.first.texto));
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await tocar(tester, find.byTooltip('Sair do simulado'));
     expect(find.text('Sair do simulado?'), findsOneWidget);
 
     await tocarTexto(tester, 'Sair');
@@ -123,7 +126,8 @@ void main() {
   ) async {
     await abrir(tester);
     await tocarTexto(tester, 'Avaliar aulas');
-    await tocarTexto(tester, 'Avaliar aula');
+    await tocarTexto(tester, 'Avaliar');
+    expect(find.text('Como foi sua aula com Carlos?'), findsOneWidget);
 
     expect(
       tester
@@ -160,7 +164,7 @@ void main() {
     await tocarTexto(tester, 'Admin');
     expect(find.text('Simulados'), findsNothing);
     await tocarTexto(tester, 'Banco de questões');
-    expect(find.text('12 questões no banco'), findsOneWidget);
+    expect(find.text('12 questões · cada simulado sorteia 5'), findsOneWidget);
 
     await tocarTexto(tester, 'Nova questão');
     await tocarTexto(tester, 'Salvar questão');
@@ -191,8 +195,123 @@ void main() {
     await tocarTexto(tester, 'Salvar questão');
 
     expect(find.text('Questão adicionada ao banco.'), findsOneWidget);
-    await mostrar(tester, find.text('13 questões no banco'));
-    expect(find.text('13 questões no banco'), findsOneWidget);
+    await mostrar(tester, find.text('13 questões · cada simulado sorteia 5'));
+    expect(find.text('13 questões · cada simulado sorteia 5'), findsOneWidget);
     expect(questoes.listar().last.opcaoCorreta.texto, 'Proibido ultrapassar');
+  });
+
+  testWidgets('resultado permite começar outro simulado', (tester) async {
+    await abrir(tester);
+    await tocarTexto(tester, 'Simulados');
+    await tocarTexto(tester, 'Iniciar simulado');
+    final simulado = simulados.buscar(1, 1);
+    for (var i = 0; i < 5; i++) {
+      await tocar(
+        tester,
+        find.textContaining(simulado.questoes[i].opcoes.first.texto),
+      );
+      if (i < 4) await tocarTexto(tester, 'Próxima');
+    }
+    await tocarTexto(tester, 'Finalizar');
+    await tocarTexto(tester, 'Ver resultado');
+
+    await tocarTexto(tester, 'Fazer novo simulado');
+    expect(find.text('Questão 1 de 5'), findsOneWidget);
+    expect(simulados.historico(1), hasLength(1));
+  });
+
+  testWidgets('admin no computador edita e exclui no painel ao lado da lista', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await abrir(tester);
+    await tocarTexto(tester, 'Admin');
+    await tocarTexto(tester, 'Banco de questões');
+
+    expect(find.text('Selecione uma questão'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await tocar(tester, find.textContaining('via arterial'));
+    expect(find.text('Questão #1'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Enunciado'),
+      'Velocidade máxima em via arterial sem placa:',
+    );
+    await tocarTexto(tester, 'Salvar alterações');
+    expect(find.textContaining('Questão atualizada'), findsOneWidget);
+    expect(
+      questoes.buscar(1).enunciado,
+      'Velocidade máxima em via arterial sem placa:',
+    );
+    // A questão salva continua aberta no painel.
+    expect(find.text('Questão #1'), findsOneWidget);
+
+    await tocarTexto(tester, 'Excluir');
+    await tocar(tester, find.widgetWithText(FilledButton, 'Excluir'));
+    expect(find.text('Questão removida.'), findsOneWidget);
+    expect(find.text('Selecione uma questão'), findsOneWidget);
+    await mostrar(tester, find.text('11 questões · cada simulado sorteia 5'));
+    expect(find.text('11 questões · cada simulado sorteia 5'), findsOneWidget);
+  });
+
+  testWidgets('telas do Dev 3 cabem em celular estreito com texto ampliado', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    Future<void> voltar() async {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    await abrir(tester);
+    await tocarTexto(tester, 'Dicas de trânsito');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    await tocar(tester, find.textContaining('Mantenha distância'));
+    await voltar();
+    await voltar();
+
+    await tocarTexto(tester, 'Avaliar aulas');
+    await tocarTexto(tester, 'Avaliar');
+    await tocar(tester, find.byTooltip('5 estrelas'));
+    await tocarTexto(tester, 'Enviar avaliação');
+    // Espera o aviso de confirmação sumir para não cobrir os próximos toques.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await voltar();
+
+    await tocarTexto(tester, 'Simulados');
+    await tocarTexto(tester, 'Iniciar simulado');
+    final simulado = simulados.buscar(1, 1);
+    for (var i = 0; i < 5; i++) {
+      await tocar(
+        tester,
+        find.textContaining(simulado.questoes[i].opcoes.last.texto),
+      );
+      if (i < 4) await tocarTexto(tester, 'Próxima');
+    }
+    await tocarTexto(tester, 'Finalizar');
+    await tocarTexto(tester, 'Ver resultado');
+    await tocarTexto(tester, 'Voltar aos simulados');
+    await voltar();
+
+    await tocarTexto(tester, 'Instrutor');
+    await tocarTexto(tester, 'Avaliações recebidas');
+    await voltar();
+
+    await tocarTexto(tester, 'Admin');
+    await tocarTexto(tester, 'Banco de questões');
+    await tocar(tester, find.textContaining('via arterial'));
+    expect(find.text('Editar questão'), findsOneWidget);
+    await tocarTexto(tester, 'Adicionar opção');
+    expect(tester.takeException(), isNull);
   });
 }

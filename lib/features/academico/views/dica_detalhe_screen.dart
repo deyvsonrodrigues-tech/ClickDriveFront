@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/tema.dart';
+import '../../../shared/views/widgets/ui.dart';
 import '../models/dica.dart';
 
 class DicaDetalheScreen extends StatelessWidget {
@@ -10,58 +12,49 @@ class DicaDetalheScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final cores = tema.colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dica')),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (dica.categoriaNome != null)
-                      Chip(
-                        avatar: Icon(
-                          Icons.label_outline,
-                          size: 18,
-                          color: cores.onSecondaryContainer,
-                        ),
-                        label: Text(dica.categoriaNome!),
-                        backgroundColor: cores.secondaryContainer,
-                        side: BorderSide.none,
-                      ),
-                    if (dica.dataFormatada != null)
-                      Text(
-                        'Publicada em ${dica.dataFormatada}',
-                        style: tema.textTheme.bodySmall?.copyWith(
-                          color: cores.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
+    return PaginaApp(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppMedidas.margemTela,
+          16,
+          AppMedidas.margemTela,
+          32,
+        ),
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (dica.categoriaNome != null)
+                Selo(
+                  texto: dica.categoriaNome!,
+                  fundo: AppCores.vermelho50,
+                  cor: AppCores.vermelho700,
+                  icone: Icons.lightbulb_outline_rounded,
                 ),
-                const SizedBox(height: 16),
+              if (dica.dataFormatada != null)
                 Text(
-                  dica.titulo,
-                  style: tema.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  'Publicada em ${dica.dataFormatada}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: tema.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 16),
-                SelectableText(
-                  dica.conteudo,
-                  style: tema.textTheme.bodyLarge?.copyWith(height: 1.5),
-                ),
-              ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(dica.titulo, style: tema.textTheme.headlineSmall),
+          const SizedBox(height: 16),
+          SelectableText(
+            dica.conteudo,
+            style: tema.textTheme.bodyLarge?.copyWith(
+              fontSize: 16,
+              height: 1.6,
+              color: AppCores.textoMedio,
             ),
           ),
-        ),
+        ],
       ),
     );
   }

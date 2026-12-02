@@ -138,3 +138,13 @@ Regras:
 - O **ViewModel** não importa `material.dart` nem conhece widgets; chama os services, guarda o estado e avisa a View com `notifyListeners()`.
 - Os **services** não conhecem a interface. Trocar o service local pelo da API não muda Views nem ViewModels.
 - Todo ViewModel tem testes de unidade em `test/features/<feature>/`.
+
+### Identidade visual
+
+A interface segue a proposta de UI aprovada (vermelho suave como destaque, neutros quentes, fonte Plus Jakarta Sans). Use sempre os recursos compartilhados em vez de cores e estilos soltos:
+
+- `lib/core/tema.dart`: paleta (`AppCores`), medidas (`AppMedidas`: raios 12/16, margem 20, largura máxima 720) e o tema global (`AppTema`).
+- `lib/core/formatos.dart`: datas e horas em português.
+- `lib/shared/views/widgets/ui.dart`: componentes base — `PaginaApp` (cabeçalho com voltar, conteúdo centralizado e rodapé fixo), `Cartao`, `BotaoIcone`, `RotuloSecao`, `Aviso`, `EstadoVazio`, `Selo`, `AvatarIniciais`, `BlocoData`, `CampoBusca`, `FiltrosPilula` e `confirmar(...)`.
+- Fonte em `assets/fonts/` (licença SIL OFL em `assets/fonts/OFL.txt`).
+

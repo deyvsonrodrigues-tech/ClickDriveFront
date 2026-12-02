@@ -1,14 +1,33 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/formatos.dart';
+import '../../../core/tema.dart';
+import '../../../shared/views/widgets/ui.dart';
 import '../../aulas/models/aula.dart';
-import '../../aulas/views/widgets/aulas_widgets.dart';
 import '../services/avaliacao_service_local.dart';
 import '../view_models/avaliar_aula_view_model.dart';
 import 'widgets/estrelas.dart';
 
-/// RF09 - Formulário de avaliação de uma aula concluída.
-class AvaliarAulaScreen extends StatefulWidget {
-  const AvaliarAulaScreen({
+/// Abre o painel de avaliação. Retorna true se a avaliação foi enviada.
+Future<bool> mostrarAvaliarAula(
+  BuildContext context, {
+  required AvaliacaoServiceLocal service,
+  required SessaoAulas sessao,
+  required Aula aula,
+}) async =>
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (_) =>
+          AvaliarAulaSheet(service: service, sessao: sessao, aula: aula),
+    ) ??
+    false;
+
+/// RF09 - Painel com nota de 1 a 5 e comentário opcional.
+class AvaliarAulaSheet extends StatefulWidget {
+  const AvaliarAulaSheet({
     super.key,
     required this.service,
     required this.sessao,
@@ -20,10 +39,10 @@ class AvaliarAulaScreen extends StatefulWidget {
   final Aula aula;
 
   @override
-  State<AvaliarAulaScreen> createState() => _AvaliarAulaScreenState();
+  State<AvaliarAulaSheet> createState() => _AvaliarAulaSheetState();
 }
 
-class _AvaliarAulaScreenState extends State<AvaliarAulaScreen> {
+class _AvaliarAulaSheetState extends State<AvaliarAulaSheet> {
   late final _viewModel = AvaliarAulaViewModel(
     service: widget.service,
     sessao: widget.sessao,
@@ -46,68 +65,83 @@ class _AvaliarAulaScreenState extends State<AvaliarAulaScreen> {
   Widget build(BuildContext context) {
     final aula = widget.aula;
     final tema = Theme.of(context);
-    return AulasPagina(
-      titulo: 'Avaliar aula',
-      child: ListenableBuilder(
-        listenable: _viewModel,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(aula.instrutorNome, style: tema.textTheme.titleLarge),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${dataAula(aula.inicio)} às ${horaAula(aula.inicio)} • Categoria ${aula.categoriaVeiculo}',
-                    ),
-                  ],
+    final primeiroNome = aula.instrutorNome.split(' ').first;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: ListenableBuilder(
+          listenable: _viewModel,
+          builder: (context, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: AvatarIniciais(nome: aula.instrutorNome, tamanho: 56),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Como foi sua aula com $primeiroNome?',
+                textAlign: TextAlign.center,
+                style: tema.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${Formatos.diaHora(aula.inicio)} · Categoria ${aula.categoriaVeiculo}',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: tema.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 16),
+              SeletorEstrelas(
+                nota: _viewModel.nota,
+                onSelecionar: _viewModel.selecionarNota,
+              ),
+              Text(
+                _viewModel.rotuloNota,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppCores.textoMedio,
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Qual nota você dá para esta aula?',
-              textAlign: TextAlign.center,
-              style: tema.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            SeletorEstrelas(
-              nota: _viewModel.nota,
-              onSelecionar: _viewModel.selecionarNota,
-            ),
-            Text(
-              _viewModel.rotuloNota,
-              textAlign: TextAlign.center,
-              style: tema.textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 24),
-            TextField(
-              controller: _comentario,
-              maxLength: AvaliacaoServiceLocal.tamanhoMaximoComentario,
-              minLines: 3,
-              maxLines: 6,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Comentário (opcional)',
-                hintText: 'Conte o que foi bom ou o que pode melhorar',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _comentario,
+                maxLength: AvaliacaoServiceLocal.tamanhoMaximoComentario,
+                minLines: 3,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Comentário (opcional)',
+                  hintText: 'Conte o que foi bom ou o que pode melhorar',
+                  alignLabelWithHint: true,
+                ),
               ),
-            ),
-            if (_viewModel.erro != null) ...[
-              const SizedBox(height: 8),
-              AvisoAulas(texto: _viewModel.erro!, erro: true),
+              if (_viewModel.erro != null) ...[
+                const SizedBox(height: 8),
+                Aviso(texto: _viewModel.erro!, tipo: TipoAviso.erro),
+              ],
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _viewModel.podeEnviar ? _enviar : null,
+                child: const Text('Enviar avaliação'),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Agora não'),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'A avaliação não pode ser alterada depois de enviada.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: tema.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ],
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _viewModel.podeEnviar ? _enviar : null,
-              icon: const Icon(Icons.send_outlined),
-              label: const Text('Enviar avaliação'),
-            ),
-          ],
+          ),
         ),
       ),
     );

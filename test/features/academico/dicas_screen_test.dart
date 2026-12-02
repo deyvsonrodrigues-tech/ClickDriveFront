@@ -1,5 +1,6 @@
 import 'package:clickdrive_front/features/academico/models/categoria_dica.dart';
 import 'package:clickdrive_front/features/academico/models/dica.dart';
+import 'package:clickdrive_front/features/academico/views/dica_detalhe_screen.dart';
 import 'package:clickdrive_front/features/academico/views/dicas_screen.dart';
 import 'package:clickdrive_front/features/academico/services/dica_service.dart';
 import 'package:flutter/material.dart';
@@ -89,7 +90,8 @@ void main() {
     await tester.tap(find.text('Use o cinto'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Dica'), findsOneWidget);
+    expect(find.byType(DicaDetalheScreen), findsOneWidget);
+    expect(find.text('Segurança'), findsOneWidget);
     expect(find.text('Sempre, inclusive no banco de trás.'), findsOneWidget);
   });
 

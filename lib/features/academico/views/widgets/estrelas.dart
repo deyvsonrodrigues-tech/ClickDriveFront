@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/tema.dart';
+
 /// Nota de 1 a 5 exibida em estrelas.
 class EstrelasNota extends StatelessWidget {
-  const EstrelasNota({super.key, required this.nota, this.tamanho = 20});
+  const EstrelasNota({super.key, required this.nota, this.tamanho = 18});
 
   final int nota;
   final double tamanho;
@@ -11,24 +13,26 @@ class EstrelasNota extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: 'Nota $nota de 5',
     child: ExcludeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 1; i <= 5; i++)
-            Icon(
-              i <= nota ? Icons.star_rounded : Icons.star_outline_rounded,
-              size: tamanho,
-              color: i <= nota
-                  ? Colors.amber.shade700
-                  : Theme.of(context).colorScheme.outline,
-            ),
-        ],
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 1; i <= 5; i++)
+              Icon(
+                i <= nota ? Icons.star_rounded : Icons.star_outline_rounded,
+                size: tamanho,
+                color: i <= nota ? AppCores.ambar : const Color(0xFFD8D1CB),
+              ),
+          ],
+        ),
       ),
     ),
   );
 }
 
-/// Seletor de nota com 5 estrelas tocáveis.
+/// Seletor de nota com 5 estrelas grandes e tocáveis.
 class SeletorEstrelas extends StatelessWidget {
   const SeletorEstrelas({
     super.key,
@@ -49,11 +53,11 @@ class SeletorEstrelas extends StatelessWidget {
           tooltip: '$i estrela${i > 1 ? 's' : ''}',
           isSelected: i <= nota,
           onPressed: () => onSelecionar(i),
-          icon: Icon(
+          icon: const Icon(
             Icons.star_outline_rounded,
-            color: Theme.of(context).colorScheme.outline,
+            color: Color(0xFFD8D1CB),
           ),
-          selectedIcon: Icon(Icons.star_rounded, color: Colors.amber.shade700),
+          selectedIcon: const Icon(Icons.star_rounded, color: AppCores.ambar),
         ),
     ],
   );

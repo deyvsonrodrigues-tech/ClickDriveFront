@@ -63,21 +63,34 @@ class EditarQuestaoViewModel extends ChangeNotifier {
   static String? validarOpcao(String? texto) =>
       texto == null || texto.trim().isEmpty ? 'Preencha esta opção.' : null;
 
-  /// Salva a questão. Retorna false e expõe [erro] se a regra impedir.
-  bool salvar({required String enunciado, required List<String> opcoes}) {
+  /// Exclui a questão em edição. Retorna false e expõe [erro] se falhar.
+  bool excluir() {
+    final atual = questao;
+    if (atual == null) return false;
     try {
-      _service.salvar(
+      _service.remover(atual.id);
+      return true;
+    } on RegraAcademicaException catch (erro) {
+      _erro = erro.mensagem;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Salva a questão. Retorna a questão salva, ou null e expõe [erro].
+  Questao? salvar({required String enunciado, required List<String> opcoes}) {
+    try {
+      return _service.salvar(
         id: questao?.id ?? 0,
         enunciado: enunciado,
         categoria: _categoria,
         opcoes: opcoes.take(_quantidade).toList(),
         indiceCorreta: _indiceCorreta,
       );
-      return true;
     } on RegraAcademicaException catch (erro) {
       _erro = erro.mensagem;
       notifyListeners();
-      return false;
+      return null;
     }
   }
 }

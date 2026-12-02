@@ -148,7 +148,7 @@ void main() {
           enunciado: 'Pergunta',
           opcoes: ['A', 'B', 'C', 'D', ''],
         ),
-        isFalse,
+        isNull,
       );
       expect(viewModel.erro, 'Marque exatamente uma opção correta.');
 
@@ -159,7 +159,7 @@ void main() {
           enunciado: 'Pergunta',
           opcoes: ['A', 'B', 'C', 'D', ''],
         ),
-        isTrue,
+        isNotNull,
       );
       expect(questoes.listar().last.categoria, 'Meio ambiente');
     });
@@ -174,6 +174,60 @@ void main() {
       expect(viewModel.indiceCorreta, 2);
       expect(viewModel.textoInicialOpcao(2), '60 km/h');
       expect(viewModel.textoInicialOpcao(4), '');
+    });
+  });
+
+  group('Novos dados de tela', () {
+    test('hub calcula a melhor nota', () {
+      final hub = SimuladosViewModel(service: simulados, alunoId: 1);
+      expect(hub.melhorNota, isNull);
+      final simulado = hub.iniciar()!;
+      simulados.finalizar(simulado.id, 1, {
+        for (final q in simulado.questoes) q.id: q.opcaoCorreta.id,
+      });
+      expect(hub.melhorNota, 5);
+      final resultado = ResultadoSimuladoViewModel(hub.historico.single);
+      expect(resultado.erros, 0);
+      expect(resultado.mensagem, contains('Você passou'));
+    });
+
+    test('banco controla a questão aberta no painel', () {
+      final viewModel = BancoQuestoesViewModel(service: questoes);
+      expect(viewModel.editorAberto, isFalse);
+      expect(viewModel.quantidade('Legislação'), 6);
+
+      viewModel.novaQuestao();
+      expect(viewModel.criando, isTrue);
+
+      viewModel.selecionar(questoes.buscar(2));
+      expect(viewModel.criando, isFalse);
+      expect(viewModel.selecionada!.id, 2);
+
+      // Depois de salvar, a seleção aponta para a versão nova.
+      questoes.salvar(
+        id: 2,
+        enunciado: 'Novo enunciado',
+        categoria: 'Legislação',
+        opcoes: ['A', 'B', 'C', 'D'],
+        indiceCorreta: 0,
+      );
+      viewModel.atualizar(idSalvo: 2);
+      expect(viewModel.selecionada!.enunciado, 'Novo enunciado');
+
+      expect(viewModel.remover(questoes.buscar(2)), isTrue);
+      expect(viewModel.selecionada, isNull);
+    });
+
+    test('editor exclui a questão em edição', () {
+      final nova = EditarQuestaoViewModel(service: questoes);
+      expect(nova.excluir(), isFalse);
+
+      final existente = EditarQuestaoViewModel(
+        service: questoes,
+        questao: questoes.buscar(3),
+      );
+      expect(existente.excluir(), isTrue);
+      expect(questoes.listar().any((q) => q.id == 3), isFalse);
     });
   });
 }

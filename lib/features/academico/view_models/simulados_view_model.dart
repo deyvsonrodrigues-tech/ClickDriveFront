@@ -16,6 +16,12 @@ class SimuladosViewModel extends ChangeNotifier {
   List<Simulado> get historico => _service.historico(alunoId);
   int get aprovacoes => historico.where((s) => s.aprovado == true).length;
 
+  /// Maior número de acertos já obtido, ou null sem histórico.
+  int? get melhorNota {
+    final notas = historico.map((s) => s.pontuacao ?? 0);
+    return notas.isEmpty ? null : notas.reduce((a, b) => a > b ? a : b);
+  }
+
   /// Sorteia um novo simulado, ou retorna null e expõe [erro].
   Simulado? iniciar() {
     try {

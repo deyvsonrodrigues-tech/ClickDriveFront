@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/tema.dart';
+import '../../../shared/views/widgets/ui.dart';
+import '../models/dica.dart';
 import '../services/dica_service.dart';
 import '../services/dica_service_local.dart';
 import '../view_models/dicas_view_model.dart';
@@ -31,82 +34,63 @@ class _DicasScreenState extends State<DicasScreen> {
     super.dispose();
   }
 
+  void _abrir(Dica dica) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => DicaDetalheScreen(dica: dica)),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dicas de trânsito')),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListenableBuilder(
-              listenable: _viewModel,
-              builder: (context, _) => Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        hintText: 'Buscar dica',
-                        prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      onChanged: _viewModel.buscar,
-                    ),
-                  ),
-                  _buildCategorias(),
-                  const SizedBox(height: 4),
-                  Expanded(child: _buildConteudo()),
-                ],
-              ),
+  Widget build(BuildContext context) => PaginaApp(
+    titulo: 'Dicas de trânsito',
+    child: ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppMedidas.margemTela,
+              12,
+              AppMedidas.margemTela,
+              12,
+            ),
+            child: CampoBusca(
+              dica: 'Buscar dica',
+              onChanged: _viewModel.buscar,
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategorias() {
-    if (_viewModel.categorias.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 48,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        children: [
-          _chip(null, 'Todas'),
-          for (final categoria in _viewModel.categorias)
-            _chip(categoria.id, categoria.nome),
+          if (_viewModel.categorias.isNotEmpty)
+            FiltrosPilula<int?>(
+              opcoes: [
+                (null, 'Todas'),
+                for (final categoria in _viewModel.categorias)
+                  (categoria.id, categoria.nome),
+              ],
+              selecionado: _viewModel.categoriaSelecionada,
+              onSelecionar: _viewModel.selecionarCategoria,
+            ),
+          const SizedBox(height: 8),
+          Expanded(child: _conteudo()),
         ],
       ),
-    );
-  }
+    ),
+  );
 
-  Widget _chip(int? id, String rotulo) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(rotulo),
-        selected: _viewModel.categoriaSelecionada == id,
-        onSelected: (_) => _viewModel.selecionarCategoria(id),
-      ),
-    );
-  }
-
-  Widget _buildConteudo() {
+  Widget _conteudo() {
     if (_viewModel.carregando) {
       return const Center(child: CircularProgressIndicator());
     }
-
     if (_viewModel.erro != null) {
-      return _Mensagem(
-        icone: Icons.cloud_off,
-        texto: _viewModel.erro!,
-        acao: FilledButton.icon(
-          onPressed: _viewModel.carregar,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Tentar novamente'),
+      return Center(
+        child: EstadoVazio(
+          icone: Icons.cloud_off_rounded,
+          titulo: _viewModel.erro!,
+          acao: FilledButton.icon(
+            onPressed: _viewModel.carregar,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Tentar novamente'),
+          ),
         ),
       );
     }
@@ -118,10 +102,9 @@ class _DicasScreenState extends State<DicasScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const SizedBox(height: 48),
-            _Mensagem(
-              icone: Icons.lightbulb_outline,
-              texto: _viewModel.busca.isNotEmpty
+            EstadoVazio(
+              icone: Icons.lightbulb_outline_rounded,
+              titulo: _viewModel.busca.isNotEmpty
                   ? 'Nenhuma dica encontrada para "${_viewModel.busca}".'
                   : 'Nenhuma dica cadastrada nesta categoria.',
             ),
@@ -130,53 +113,34 @@ class _DicasScreenState extends State<DicasScreen> {
       );
     }
 
+    final [destaque, ...demais] = dicas;
     return RefreshIndicator(
       onRefresh: _viewModel.carregar,
-      child: ListView.separated(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        itemCount: dicas.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          final dica = dicas[index];
-          return DicaCard(
-            dica: dica,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => DicaDetalheScreen(dica: dica)),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _Mensagem extends StatelessWidget {
-  const _Mensagem({required this.icone, required this.texto, this.acao});
-
-  final IconData icone;
-  final String texto;
-  final Widget? acao;
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icone, size: 48, color: cores.outline),
-            const SizedBox(height: 12),
-            Text(
-              texto,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: cores.onSurfaceVariant),
-            ),
-            if (acao != null) ...[const SizedBox(height: 16), acao!],
-          ],
+        padding: const EdgeInsets.fromLTRB(
+          AppMedidas.margemTela,
+          8,
+          AppMedidas.margemTela,
+          24,
         ),
+        children: [
+          DicaDestaque(dica: destaque, onTap: () => _abrir(destaque)),
+          if (demais.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Cartao(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < demais.length; i++) ...[
+                    if (i > 0) const Divider(indent: 16, endIndent: 16),
+                    DicaLinha(dica: demais[i], onTap: () => _abrir(demais[i])),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

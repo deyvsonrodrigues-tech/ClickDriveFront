@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/formatos.dart';
+import '../../../core/tema.dart';
+import '../../../shared/views/widgets/ui.dart';
 import '../../aulas/models/aula.dart';
-import '../../aulas/views/widgets/aulas_widgets.dart';
 import '../services/avaliacao_service_local.dart';
 import '../view_models/avaliacoes_view_model.dart';
 import 'avaliar_aula_screen.dart';
@@ -35,18 +37,15 @@ class _AvaliacoesScreenState extends State<AvaliacoesScreen> {
   }
 
   Future<void> _avaliar(Aula aula) async {
-    final enviada = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => AvaliarAulaScreen(
-          service: widget.service,
-          sessao: widget.sessao,
-          aula: aula,
-        ),
-      ),
+    final enviada = await mostrarAvaliarAula(
+      context,
+      service: widget.service,
+      sessao: widget.sessao,
+      aula: aula,
     );
     if (!mounted) return;
     _viewModel.atualizar();
-    if (enviada == true) {
+    if (enviada) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Avaliação enviada. Obrigado!')),
       );
@@ -54,123 +53,221 @@ class _AvaliacoesScreenState extends State<AvaliacoesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _viewModel,
-    builder: (context, _) {
-      final tema = Theme.of(context);
-      final pendentes = _viewModel.pendentes;
-      final avaliadas = _viewModel.avaliadas;
-      return AulasPagina(
-        titulo: _viewModel.titulo,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            if (_viewModel.ehAluno) ...[
-              Text(
-                'Como foram suas aulas?',
-                style: tema.textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Avalie cada aula concluída com uma nota de 1 a 5. A avaliação ajuda o instrutor e não pode ser alterada depois.',
-              ),
-              const SizedBox(height: 16),
-              Text('Aguardando avaliação', style: tema.textTheme.titleLarge),
-              const SizedBox(height: 8),
-              if (pendentes.isEmpty)
-                const AvisoAulas(
-                  texto: 'Nenhuma aula concluída aguardando avaliação.',
-                ),
-              for (final item in pendentes)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.aula.instrutorNome,
-                          style: tema.textTheme.titleMedium,
-                        ),
-                        Text(
-                          '${dataAula(item.aula.inicio)} • ${horaAula(item.aula.inicio)} • Categoria ${item.aula.categoriaVeiculo}',
-                        ),
-                        const SizedBox(height: 8),
-                        FilledButton.tonalIcon(
-                          onPressed: () => _avaliar(item.aula),
-                          icon: const Icon(Icons.star_outline_rounded),
-                          label: const Text('Avaliar aula'),
-                        ),
-                      ],
+  Widget build(BuildContext context) => PaginaApp(
+    titulo: _viewModel.titulo,
+    child: ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppMedidas.margemTela,
+          12,
+          AppMedidas.margemTela,
+          32,
+        ),
+        children: _viewModel.ehAluno ? _aluno() : _instrutor(),
+      ),
+    ),
+  );
+
+  List<Widget> _aluno() {
+    final pendentes = _viewModel.pendentes;
+    final avaliadas = _viewModel.avaliadas;
+    return [
+      Text(
+        'Avalie cada aula concluída com uma nota de 1 a 5. Sua opinião ajuda o instrutor.',
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+      const SizedBox(height: 20),
+      const RotuloSecao('Aguardando avaliação'),
+      const SizedBox(height: 10),
+      if (pendentes.isEmpty)
+        const Aviso(texto: 'Nenhuma aula concluída aguardando avaliação.'),
+      for (final item in pendentes) ...[
+        Cartao(
+          child: Row(
+            children: [
+              BlocoData(data: item.aula.inicio),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.aula.instrutorNome,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                  ),
-                ),
-              const SizedBox(height: 24),
-              Text('Já avaliadas', style: tema.textTheme.titleLarge),
-              const SizedBox(height: 8),
-            ] else ...[
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Média das avaliações',
-                        style: tema.textTheme.labelLarge,
+                    Text(
+                      '${Formatos.hora(item.aula.inicio)} · Categoria ${item.aula.categoriaVeiculo}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _viewModel.mediaTexto,
-                        style: tema.textTheme.headlineMedium,
-                      ),
-                      if (_viewModel.media != null)
-                        EstrelasNota(nota: _viewModel.media!.round()),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${avaliadas.length} avaliação(ões) • ${pendentes.length} aula(s) concluída(s) sem avaliação',
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
+              FilledButton.tonal(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(88, 44),
+                  backgroundColor: AppCores.vermelho50,
+                  foregroundColor: AppCores.vermelho700,
+                ),
+                onPressed: () => _avaliar(item.aula),
+                child: const Text('Avaliar'),
+              ),
             ],
-            if (avaliadas.isEmpty)
-              AvisoAulas(
-                texto: _viewModel.ehAluno
-                    ? 'Você ainda não avaliou nenhuma aula.'
-                    : 'Nenhuma avaliação recebida até agora.',
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+      const SizedBox(height: 16),
+      const RotuloSecao('Já avaliadas'),
+      const SizedBox(height: 10),
+      if (avaliadas.isEmpty)
+        const Aviso(texto: 'Você ainda não avaliou nenhuma aula.')
+      else
+        _listaAvaliadas(avaliadas, mostrarAluno: false),
+    ];
+  }
+
+  List<Widget> _instrutor() {
+    final avaliadas = _viewModel.avaliadas;
+    final media = _viewModel.media;
+    return [
+      Cartao(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const RotuloSecao('Média das avaliações'),
+                  const SizedBox(height: 6),
+                  Text(
+                    _viewModel.mediaTexto,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  if (media != null) ...[
+                    const SizedBox(height: 4),
+                    EstrelasNota(nota: media.round(), tamanho: 20),
+                  ],
+                ],
               ),
-            for (final item in avaliadas)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _viewModel.ehAluno
-                            ? item.aula.instrutorNome
-                            : item.aula.alunoNome,
-                        style: tema.textTheme.titleMedium,
-                      ),
-                      Text(
-                        '${dataAula(item.aula.inicio)} • ${horaAula(item.aula.inicio)}',
-                      ),
-                      const SizedBox(height: 8),
-                      EstrelasNota(nota: item.avaliacao!.nota),
-                      if (item.avaliacao!.comentario.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text('“${item.avaliacao!.comentario}”'),
-                      ],
-                    ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '${avaliadas.length}',
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
+                Text(
+                  avaliadas.length == 1 ? 'avaliação' : 'avaliações',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${_viewModel.pendentes.length} sem avaliação',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
-      );
-    },
+      ),
+      const SizedBox(height: 24),
+      const RotuloSecao('Comentários dos alunos'),
+      const SizedBox(height: 10),
+      if (avaliadas.isEmpty)
+        const Cartao(
+          sombra: false,
+          child: EstadoVazio(
+            icone: Icons.star_outline_rounded,
+            titulo: 'Nenhuma avaliação recebida até agora.',
+            texto: 'As notas aparecem aqui quando os alunos avaliarem as aulas concluídas.',
+          ),
+        )
+      else
+        _listaAvaliadas(avaliadas, mostrarAluno: true),
+    ];
+  }
+
+  Widget _listaAvaliadas(
+    List<AulaAvaliavel> itens, {
+    required bool mostrarAluno,
+  }) => Cartao(
+    padding: EdgeInsets.zero,
+    child: Column(
+      children: [
+        for (var i = 0; i < itens.length; i++) ...[
+          if (i > 0) const Divider(indent: 16, endIndent: 16),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AvatarIniciais(
+                  nome: mostrarAluno
+                      ? itens[i].aula.alunoNome
+                      : itens[i].aula.instrutorNome,
+                  tamanho: 40,
+                  fundo: mostrarAluno
+                      ? AppCores.vermelho100
+                      : AppCores.azulFundo,
+                  cor: mostrarAluno ? AppCores.vermelho700 : AppCores.azulTexto,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              mostrarAluno
+                                  ? itens[i].aula.alunoNome
+                                  : itens[i].aula.instrutorNome,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          EstrelasNota(nota: itens[i].avaliacao!.nota),
+                        ],
+                      ),
+                      Text(
+                        Formatos.diaHora(itens[i].aula.inicio),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (itens[i].avaliacao!.comentario.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          '“${itens[i].avaliacao!.comentario}”',
+                          style: const TextStyle(color: AppCores.textoMedio),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    ),
   );
 }
