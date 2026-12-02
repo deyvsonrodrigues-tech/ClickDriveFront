@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import '../models/regras.dart';
 import '../models/simulado.dart';
+import 'academico_services.dart';
 import 'questao_service_local.dart';
 import 'regra_academica_exception.dart';
 
@@ -8,7 +10,7 @@ import 'regra_academica_exception.dart';
 ///
 /// Segue as regras da API: 5 questões sorteadas e aprovação com pelo menos
 /// 4 acertos (70% arredondado para cima).
-class SimuladoServiceLocal {
+class SimuladoServiceLocal implements SimuladoService {
   SimuladoServiceLocal({
     required this._questoes,
     Random? sorteio,
@@ -16,8 +18,8 @@ class SimuladoServiceLocal {
   }) : _sorteio = sorteio ?? Random(),
        _relogio = relogio ?? DateTime.now;
 
-  static const questoesPorSimulado = 5;
-  static const acertosParaAprovar = 4;
+  static const questoesPorSimulado = RegrasSimulado.questoesPorSimulado;
+  static const acertosParaAprovar = RegrasSimulado.acertosParaAprovar;
 
   final QuestaoServiceLocal _questoes;
   final Random _sorteio;
@@ -26,8 +28,9 @@ class SimuladoServiceLocal {
 
   /// Sorteia as questões. A prova guarda uma cópia, então edições no banco
   /// não afetam um simulado já iniciado.
-  Simulado gerar(int alunoId) {
-    final banco = _questoes.listar();
+  @override
+  Future<Simulado> gerar(int alunoId) async {
+    final banco = _questoes.todas;
     if (banco.length < questoesPorSimulado) {
       throw const RegraAcademicaException(
         'O banco de questões ainda não tem questões suficientes para um simulado.',
@@ -44,7 +47,12 @@ class SimuladoServiceLocal {
   }
 
   /// Corrige as respostas (`questaoId -> opcaoId`) e registra o resultado.
-  Simulado finalizar(int simuladoId, int alunoId, Map<int, int> respostas) {
+  @override
+  Future<Simulado> finalizar(
+    int simuladoId,
+    int alunoId,
+    Map<int, int> respostas,
+  ) async {
     final simulado = buscar(simuladoId, alunoId);
     if (simulado.finalizado) {
       throw const RegraAcademicaException('Este simulado já foi finalizado.');
@@ -80,7 +88,8 @@ class SimuladoServiceLocal {
   );
 
   /// Simulados finalizados do aluno, do mais recente para o mais antigo.
-  List<Simulado> historico(int alunoId) =>
+  @override
+  Future<List<Simulado>> historico(int alunoId) async =>
       _simulados
           .where(
             (simulado) => simulado.alunoId == alunoId && simulado.finalizado,

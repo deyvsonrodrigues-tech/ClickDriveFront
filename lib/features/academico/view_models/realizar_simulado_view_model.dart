@@ -2,14 +2,14 @@ import 'package:flutter/foundation.dart';
 
 import '../models/questao.dart';
 import '../models/simulado.dart';
-import '../services/regra_academica_exception.dart';
-import '../services/simulado_service_local.dart';
+import '../services/academico_services.dart';
+import 'notificacao_segura.dart';
 
 /// RF10 - Responder o simulado, uma questão por vez.
-class RealizarSimuladoViewModel extends ChangeNotifier {
+class RealizarSimuladoViewModel extends ChangeNotifier with NotificacaoSegura {
   RealizarSimuladoViewModel({required this._service, required this.simulado});
 
-  final SimuladoServiceLocal _service;
+  final SimuladoService _service;
   final Simulado simulado;
   final Map<int, int> _respostas = {};
   int _indice = 0;
@@ -26,6 +26,7 @@ class RealizarSimuladoViewModel extends ChangeNotifier {
   int get pendentes => total - respondidas;
   bool get podeFinalizar => pendentes == 0 && !_finalizando;
   bool get iniciado => _respostas.isNotEmpty;
+  bool get finalizando => _finalizando;
   String? get erro => _erro;
   double get progresso => total == 0 ? 0 : respondidas / total;
 
@@ -35,28 +36,34 @@ class RealizarSimuladoViewModel extends ChangeNotifier {
   void responder(int opcaoId) {
     _respostas[questaoAtual.id] = opcaoId;
     _erro = null;
-    notifyListeners();
+    notificar();
   }
 
   void irPara(int indice) {
     if (indice < 0 || indice >= total) return;
     _indice = indice;
-    notifyListeners();
+    notificar();
   }
 
   void proxima() => irPara(_indice + 1);
   void anterior() => irPara(_indice - 1);
 
   /// Corrige o simulado. Retorna o resultado, ou null e expõe [erro].
-  Simulado? finalizar() {
+  Future<Simulado?> finalizar() async {
     if (_finalizando) return null;
     _finalizando = true;
+    _erro = null;
+    notificar();
     try {
-      return _service.finalizar(simulado.id, simulado.alunoId, _respostas);
-    } on RegraAcademicaException catch (erro) {
-      _erro = erro.mensagem;
+      return await _service.finalizar(
+        simulado.id,
+        simulado.alunoId,
+        Map.of(_respostas),
+      );
+    } catch (erro) {
+      _erro = mensagemDoErro(erro, 'Não foi possível finalizar o simulado.');
       _finalizando = false;
-      notifyListeners();
+      notificar();
       return null;
     }
   }

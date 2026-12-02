@@ -13,4 +13,11 @@ class Avaliacao {
   final int nota;
   final String comentario;
   final int aulaId;
+
+  factory Avaliacao.fromJson(Map<String, dynamic> json) => Avaliacao(
+    id: (json['id'] as num).toInt(),
+    nota: (json['nota'] as num).toInt(),
+    comentario: json['comentario'] as String? ?? '',
+    aulaId: (json['aulaId'] as num).toInt(),
+  );
 }

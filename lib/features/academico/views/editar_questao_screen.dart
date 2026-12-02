@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/tema.dart';
 import '../../../shared/views/widgets/ui.dart';
 import '../models/questao.dart';
-import '../services/questao_service_local.dart';
+import '../models/regras.dart';
+import '../services/academico_services.dart';
 import '../view_models/editar_questao_view_model.dart';
 
 /// O que aconteceu no editor, para a lista reagir.
@@ -26,7 +27,7 @@ class QuestaoExcluida extends ResultadoEdicao {
 class EditarQuestaoScreen extends StatelessWidget {
   const EditarQuestaoScreen({super.key, required this.service, this.questao});
 
-  final QuestaoServiceLocal service;
+  final QuestaoService service;
   final Questao? questao;
 
   @override
@@ -50,7 +51,7 @@ class EditorQuestao extends StatefulWidget {
     this.aoFechar,
   });
 
-  final QuestaoServiceLocal service;
+  final QuestaoService service;
   final Questao? questao;
   final bool emPainel;
   final ValueChanged<ResultadoEdicao> aoConcluir;
@@ -70,7 +71,7 @@ class _EditorQuestaoState extends State<EditorQuestao> {
     text: widget.questao?.enunciado ?? '',
   );
   late final _opcoes = [
-    for (var i = 0; i < QuestaoServiceLocal.maximoOpcoes; i++)
+    for (var i = 0; i < RegrasQuestao.maximoOpcoes; i++)
       TextEditingController(text: _viewModel.textoInicialOpcao(i)),
   ];
 
@@ -86,13 +87,13 @@ class _EditorQuestaoState extends State<EditorQuestao> {
     super.dispose();
   }
 
-  void _salvar() {
+  Future<void> _salvar() async {
     if (!_formulario.currentState!.validate()) return;
-    final salva = _viewModel.salvar(
+    final salva = await _viewModel.salvar(
       enunciado: _enunciado.text,
       opcoes: [for (final controlador in _opcoes) controlador.text],
     );
-    if (salva != null) {
+    if (salva != null && mounted) {
       widget.aoConcluir(QuestaoSalva(salva, nova: !_viewModel.editando));
     }
   }
@@ -105,13 +106,19 @@ class _EditorQuestaoState extends State<EditorQuestao> {
       acao: 'Excluir',
       destrutiva: true,
     );
-    if (confirmado && mounted && _viewModel.excluir()) {
+    if (!confirmado || !mounted) return;
+    if (await _viewModel.excluir() && mounted) {
       widget.aoConcluir(const QuestaoExcluida());
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _viewModel,
+    builder: (context, _) => _construir(context),
+  );
+
+  Widget _construir(BuildContext context) {
     final formulario = Form(
       key: _formulario,
       child: ListenableBuilder(
@@ -164,7 +171,7 @@ class _EditorQuestaoState extends State<EditorQuestao> {
                     child: const Text('Descartar'),
                   ),
                 FilledButton(
-                  onPressed: _salvar,
+                  onPressed: _viewModel.salvando ? null : _salvar,
                   child: Text(
                     _viewModel.editando
                         ? 'Salvar alterações'
@@ -191,8 +198,14 @@ class _EditorQuestaoState extends State<EditorQuestao> {
           ),
       ],
       rodape: FilledButton(
-        onPressed: _salvar,
-        child: const Text('Salvar questão'),
+        onPressed: _viewModel.salvando ? null : _salvar,
+        child: _viewModel.salvando
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Salvar questão'),
       ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -214,7 +227,7 @@ class _EditorQuestaoState extends State<EditorQuestao> {
         isExpanded: true,
         decoration: const InputDecoration(labelText: 'Categoria'),
         items: [
-          for (final categoria in categoriasQuestao)
+          for (final categoria in _viewModel.categorias)
             DropdownMenuItem(value: categoria, child: Text(categoria)),
         ],
         onChanged: (categoria) {

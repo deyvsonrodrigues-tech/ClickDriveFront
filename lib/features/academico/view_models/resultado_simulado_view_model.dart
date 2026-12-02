@@ -1,6 +1,6 @@
 import '../models/questao.dart';
 import '../models/simulado.dart';
-import '../services/simulado_service_local.dart';
+import '../models/regras.dart';
 
 /// Correção de uma questão para revisão no resultado.
 class CorrecaoQuestao {
@@ -34,14 +34,14 @@ class ResultadoSimuladoViewModel {
   double get fracao => simulado.percentual;
   String get mensagem => aprovado
       ? 'Você passou do mínimo de 70% '
-            '(${SimuladoServiceLocal.acertosParaAprovar} de $total questões).'
+            '(${RegrasSimulado.acertosParaAprovar} de $total questões).'
       : 'Faltou pouco: são necessários '
-            '${SimuladoServiceLocal.acertosParaAprovar} acertos de $total (70%).';
+            '${RegrasSimulado.acertosParaAprovar} acertos de $total (70%).';
   String get situacao => aprovado ? 'Aprovado' : 'Reprovado';
   String get percentual => '${(simulado.percentual * 100).round()}%';
   String get regra =>
-      'Mínimo para aprovação: ${SimuladoServiceLocal.acertosParaAprovar} de '
-      '${SimuladoServiceLocal.questoesPorSimulado} questões (70%).';
+      'Mínimo para aprovação: ${RegrasSimulado.acertosParaAprovar} de '
+      '${RegrasSimulado.questoesPorSimulado} questões (70%).';
 
   List<CorrecaoQuestao> get correcoes => [
     for (var i = 0; i < simulado.questoes.length; i++)

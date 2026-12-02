@@ -4,7 +4,7 @@ import '../../../core/formatos.dart';
 import '../../../core/tema.dart';
 import '../../../shared/views/widgets/ui.dart';
 import '../../aulas/models/aula.dart';
-import '../services/avaliacao_service_local.dart';
+import '../services/academico_services.dart';
 import '../view_models/avaliacoes_view_model.dart';
 import 'avaliar_aula_screen.dart';
 import 'widgets/estrelas.dart';
@@ -17,7 +17,7 @@ class AvaliacoesScreen extends StatefulWidget {
     required this.sessao,
   });
 
-  final AvaliacaoServiceLocal service;
+  final AvaliacaoService service;
   final SessaoAulas sessao;
 
   @override
@@ -29,6 +29,12 @@ class _AvaliacoesScreenState extends State<AvaliacoesScreen> {
     service: widget.service,
     sessao: widget.sessao,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _viewModel.carregar();
+  }
 
   @override
   void dispose() {
@@ -44,8 +50,8 @@ class _AvaliacoesScreenState extends State<AvaliacoesScreen> {
       aula: aula,
     );
     if (!mounted) return;
-    _viewModel.atualizar();
     if (enviada) {
+      _viewModel.atualizar();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Avaliação enviada. Obrigado!')),
       );
@@ -57,15 +63,37 @@ class _AvaliacoesScreenState extends State<AvaliacoesScreen> {
     titulo: _viewModel.titulo,
     child: ListenableBuilder(
       listenable: _viewModel,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppMedidas.margemTela,
-          12,
-          AppMedidas.margemTela,
-          32,
-        ),
-        children: _viewModel.ehAluno ? _aluno() : _instrutor(),
-      ),
+      builder: (context, _) {
+        if (_viewModel.carregando && _viewModel.erro == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (_viewModel.erro != null) {
+          return Center(
+            child: EstadoVazio(
+              icone: Icons.cloud_off_rounded,
+              titulo: _viewModel.erro!,
+              acao: FilledButton.icon(
+                onPressed: _viewModel.carregar,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Tentar novamente'),
+              ),
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: _viewModel.carregar,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              AppMedidas.margemTela,
+              12,
+              AppMedidas.margemTela,
+              32,
+            ),
+            children: _viewModel.ehAluno ? _aluno() : _instrutor(),
+          ),
+        );
+      },
     ),
   );
 

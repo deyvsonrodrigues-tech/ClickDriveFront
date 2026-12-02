@@ -4,7 +4,7 @@ import '../../../core/tema.dart';
 import '../../../shared/views/widgets/ui.dart';
 import '../models/questao.dart';
 import '../models/simulado.dart';
-import '../services/simulado_service_local.dart';
+import '../services/academico_services.dart';
 import '../view_models/realizar_simulado_view_model.dart';
 import 'resultado_simulado_screen.dart';
 
@@ -17,7 +17,7 @@ class RealizarSimuladoScreen extends StatefulWidget {
     this.aoRefazer,
   });
 
-  final SimuladoServiceLocal service;
+  final SimuladoService service;
   final Simulado simulado;
 
   /// Chamado pelo resultado para começar outro simulado.
@@ -65,8 +65,8 @@ class _RealizarSimuladoScreenState extends State<RealizarSimuladoScreen> {
       acao: 'Ver resultado',
     );
     if (!confirmado || !mounted) return;
-    final resultado = _viewModel.finalizar();
-    if (resultado == null) return;
+    final resultado = await _viewModel.finalizar();
+    if (resultado == null || !mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => ResultadoSimuladoScreen(
@@ -178,7 +178,15 @@ class _RealizarSimuladoScreenState extends State<RealizarSimuladoScreen> {
                           onPressed: _viewModel.podeFinalizar
                               ? _finalizar
                               : null,
-                          icon: const Icon(Icons.flag_outlined),
+                          icon: _viewModel.finalizando
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.flag_outlined),
                           label: const Text('Finalizar'),
                         )
                       : FilledButton.icon(

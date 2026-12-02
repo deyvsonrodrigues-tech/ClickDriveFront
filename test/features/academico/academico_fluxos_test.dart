@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import 'package:clickdrive_front/features/academico/services/academico_servicos.dart';
 import 'package:clickdrive_front/features/academico/services/avaliacao_service_local.dart';
+import 'package:clickdrive_front/features/academico/services/dica_service_local.dart';
 import 'package:clickdrive_front/features/academico/services/questao_service_local.dart';
 import 'package:clickdrive_front/features/academico/services/simulado_service_local.dart';
 import 'package:clickdrive_front/features/aulas/services/aula_service_local.dart';
@@ -31,9 +33,12 @@ void main() {
       MaterialApp(
         home: InicioScreen(
           service: aulas,
-          questoes: questoes,
-          simulados: simulados,
-          avaliacoes: avaliacoes,
+          academico: AcademicoServicos(
+            dicas: const DicaServiceLocal(atraso: Duration.zero),
+            questoes: questoes,
+            simulados: simulados,
+            avaliacoes: avaliacoes,
+          ),
         ),
       ),
     );
@@ -118,7 +123,7 @@ void main() {
 
     await tocarTexto(tester, 'Sair');
     expect(find.text('Iniciar simulado'), findsOneWidget);
-    expect(simulados.historico(1), isEmpty);
+    expect(await simulados.historico(1), isEmpty);
   });
 
   testWidgets('aluno avalia aula concluída e instrutor vê a avaliação', (
@@ -197,7 +202,7 @@ void main() {
     expect(find.text('Questão adicionada ao banco.'), findsOneWidget);
     await mostrar(tester, find.text('13 questões · cada simulado sorteia 5'));
     expect(find.text('13 questões · cada simulado sorteia 5'), findsOneWidget);
-    expect(questoes.listar().last.opcaoCorreta.texto, 'Proibido ultrapassar');
+    expect(questoes.todas.last.opcaoCorreta.texto, 'Proibido ultrapassar');
   });
 
   testWidgets('resultado permite começar outro simulado', (tester) async {
@@ -217,7 +222,7 @@ void main() {
 
     await tocarTexto(tester, 'Fazer novo simulado');
     expect(find.text('Questão 1 de 5'), findsOneWidget);
-    expect(simulados.historico(1), hasLength(1));
+    expect(await simulados.historico(1), hasLength(1));
   });
 
   testWidgets('admin no computador edita e exclui no painel ao lado da lista', (

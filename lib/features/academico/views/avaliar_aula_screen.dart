@@ -4,14 +4,15 @@ import '../../../core/formatos.dart';
 import '../../../core/tema.dart';
 import '../../../shared/views/widgets/ui.dart';
 import '../../aulas/models/aula.dart';
-import '../services/avaliacao_service_local.dart';
+import '../models/regras.dart';
+import '../services/academico_services.dart';
 import '../view_models/avaliar_aula_view_model.dart';
 import 'widgets/estrelas.dart';
 
 /// Abre o painel de avaliação. Retorna true se a avaliação foi enviada.
 Future<bool> mostrarAvaliarAula(
   BuildContext context, {
-  required AvaliacaoServiceLocal service,
+  required AvaliacaoService service,
   required SessaoAulas sessao,
   required Aula aula,
 }) async =>
@@ -34,7 +35,7 @@ class AvaliarAulaSheet extends StatefulWidget {
     required this.aula,
   });
 
-  final AvaliacaoServiceLocal service;
+  final AvaliacaoService service;
   final SessaoAulas sessao;
   final Aula aula;
 
@@ -57,8 +58,9 @@ class _AvaliarAulaSheetState extends State<AvaliarAulaSheet> {
     super.dispose();
   }
 
-  void _enviar() {
-    if (_viewModel.enviar(_comentario.text)) Navigator.pop(context, true);
+  Future<void> _enviar() async {
+    final enviada = await _viewModel.enviar(_comentario.text);
+    if (enviada && mounted) Navigator.pop(context, true);
   }
 
   @override
@@ -107,7 +109,7 @@ class _AvaliarAulaSheetState extends State<AvaliarAulaSheet> {
               const SizedBox(height: 20),
               TextField(
                 controller: _comentario,
-                maxLength: AvaliacaoServiceLocal.tamanhoMaximoComentario,
+                maxLength: RegrasAvaliacao.tamanhoMaximoComentario,
                 minLines: 3,
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
@@ -124,7 +126,13 @@ class _AvaliarAulaSheetState extends State<AvaliarAulaSheet> {
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _viewModel.podeEnviar ? _enviar : null,
-                child: const Text('Enviar avaliação'),
+                child: _viewModel.enviando
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Enviar avaliação'),
               ),
               const SizedBox(height: 4),
               TextButton(

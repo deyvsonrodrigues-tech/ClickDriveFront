@@ -1,20 +1,27 @@
 import '../data/questoes_ficticias.dart';
 import '../models/questao.dart';
+import '../models/regras.dart';
+import 'academico_services.dart';
 import 'regra_academica_exception.dart';
+import 'validacao.dart';
 
 /// RF18 - Banco de questões em memória, compartilhado com os simulados.
-class QuestaoServiceLocal {
+class QuestaoServiceLocal implements QuestaoService {
   QuestaoServiceLocal({List<Questao>? questoes})
     : _questoes = List.of(questoes ?? QuestoesFicticias.questoes());
 
-  static const minimoOpcoes = 4;
-  static const maximoOpcoes = 5;
+  static const minimoOpcoes = RegrasQuestao.minimoOpcoes;
+  static const maximoOpcoes = RegrasQuestao.maximoOpcoes;
 
   final List<Questao> _questoes;
 
-  List<Questao> listar() =>
+  /// Leitura síncrona, usada pelo simulado local.
+  List<Questao> get todas =>
       List.of(_questoes)
         ..sort((primeira, segunda) => primeira.id.compareTo(segunda.id));
+
+  @override
+  Future<List<Questao>> listar() async => todas;
 
   Questao buscar(int id) => _questoes.firstWhere(
     (questao) => questao.id == id,
@@ -22,44 +29,25 @@ class QuestaoServiceLocal {
         throw const RegraAcademicaException('Questão não encontrada.'),
   );
 
-  /// Cria (id 0) ou atualiza uma questão. Os ids das opções são gerados aqui.
-  Questao salvar({
+  @override
+  Future<Questao> salvar({
     int id = 0,
     required String enunciado,
     required String categoria,
     required List<String> opcoes,
     required int indiceCorreta,
-  }) {
-    final textos = opcoes.map((texto) => texto.trim()).toList();
-    if (enunciado.trim().isEmpty) {
-      throw const RegraAcademicaException('Informe o enunciado da questão.');
-    }
-    if (!categoriasQuestao.contains(categoria)) {
-      throw const RegraAcademicaException('Escolha uma categoria válida.');
-    }
-    if (textos.length < minimoOpcoes || textos.length > maximoOpcoes) {
-      throw const RegraAcademicaException(
-        'A questão deve ter de 4 a 5 opções.',
-      );
-    }
-    if (textos.any((texto) => texto.isEmpty)) {
-      throw const RegraAcademicaException(
-        'Preencha o texto de todas as opções.',
-      );
-    }
-    if (textos.toSet().length != textos.length) {
-      throw const RegraAcademicaException('As opções não podem se repetir.');
-    }
-    if (indiceCorreta < 0 || indiceCorreta >= textos.length) {
-      throw const RegraAcademicaException(
-        'Marque exatamente uma opção correta.',
-      );
-    }
-
+  }) async {
     final indice = _questoes.indexWhere((questao) => questao.id == id);
     if (id != 0 && indice < 0) {
       throw const RegraAcademicaException('Questão não encontrada.');
     }
+    final textos = validarQuestao(
+      enunciado: enunciado,
+      categoria: categoria,
+      opcoes: opcoes,
+      indiceCorreta: indiceCorreta,
+      categoriaAtual: indice >= 0 ? _questoes[indice].categoria : null,
+    );
     final novoId = id != 0
         ? id
         : _questoes.fold(0, (maior, q) => q.id > maior ? q.id : maior) + 1;
@@ -84,7 +72,8 @@ class QuestaoServiceLocal {
     return questao;
   }
 
-  void remover(int id) {
+  @override
+  Future<void> remover(int id) async {
     buscar(id);
     _questoes.removeWhere((questao) => questao.id == id);
   }

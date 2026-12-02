@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:clickdrive_front/features/academico/models/questao.dart';
 import 'package:clickdrive_front/features/academico/services/avaliacao_service_local.dart';
 import 'package:clickdrive_front/features/academico/services/questao_service_local.dart';
 import 'package:clickdrive_front/features/academico/services/simulado_service_local.dart';
@@ -24,9 +25,10 @@ void main() {
   });
 
   group('Simulado', () {
-    test('responde, navega, finaliza e mostra resultado', () {
+    test('responde, navega, finaliza e mostra resultado', () async {
       final hub = SimuladosViewModel(service: simulados, alunoId: 1);
-      final simulado = hub.iniciar()!;
+      final simulado = (await hub.iniciar())!;
+      expect(hub.iniciando, isFalse);
       final viewModel = RealizarSimuladoViewModel(
         service: simulados,
         simulado: simulado,
@@ -51,23 +53,26 @@ void main() {
       expect(viewModel.progresso, 1);
       expect(viewModel.podeFinalizar, isTrue);
 
-      final resultado = ResultadoSimuladoViewModel(viewModel.finalizar()!);
+      final finalizado = viewModel.finalizar();
+      expect(viewModel.finalizando, isTrue);
+      final resultado = ResultadoSimuladoViewModel((await finalizado)!);
       expect(resultado.acertos, 3);
       expect(resultado.situacao, 'Reprovado');
       expect(resultado.percentual, '60%');
       expect(resultado.correcoes.where((c) => c.acertou), hasLength(3));
       expect(resultado.correcoes.last.escolhida, isNotNull);
 
+      await hub.carregar();
       expect(hub.historico, hasLength(1));
       expect(hub.aprovacoes, 0);
     });
 
-    test('hub mostra erro quando o banco é insuficiente', () {
-      for (final questao in questoes.listar().skip(3)) {
-        questoes.remover(questao.id);
+    test('hub mostra erro quando o banco é insuficiente', () async {
+      for (final questao in questoes.todas.skip(3)) {
+        await questoes.remover(questao.id);
       }
       final hub = SimuladosViewModel(service: simulados, alunoId: 1);
-      expect(hub.iniciar(), isNull);
+      expect(await hub.iniciar(), isNull);
       expect(hub.erro, contains('não tem questões suficientes'));
     });
   });
@@ -80,12 +85,15 @@ void main() {
       avaliacoes = AvaliacaoServiceLocal(aulas: aulas);
     });
 
-    test('aluno avalia e a aula sai das pendentes', () {
+    test('aluno avalia e a aula sai das pendentes', () async {
       final lista = AvaliacoesViewModel(
         service: avaliacoes,
         sessao: AulasFicticias.aluno,
       );
       expect(lista.titulo, 'Avaliar aulas');
+      final carregando = lista.carregar();
+      expect(lista.carregando, isTrue);
+      await carregando;
       final aula = lista.pendentes.single.aula;
 
       final avaliar = AvaliarAulaViewModel(
@@ -94,14 +102,15 @@ void main() {
         aula: aula,
       );
       expect(avaliar.podeEnviar, isFalse);
-      expect(avaliar.enviar(''), isFalse);
+      expect(await avaliar.enviar(''), isFalse);
       expect(avaliar.erro, 'A nota da avaliação deve estar entre 1 e 5.');
 
       avaliar.selecionarNota(5);
       expect(avaliar.rotuloNota, 'Excelente');
       expect(avaliar.erro, isNull);
-      expect(avaliar.enviar('Ótima aula'), isTrue);
+      expect(await avaliar.enviar('Ótima aula'), isTrue);
 
+      await lista.atualizar();
       expect(lista.pendentes, isEmpty);
       expect(lista.avaliadas.single.avaliacao!.nota, 5);
 
@@ -109,14 +118,16 @@ void main() {
         service: avaliacoes,
         sessao: AulasFicticias.instrutor,
       );
+      await instrutor.carregar();
       expect(instrutor.titulo, 'Avaliações recebidas');
       expect(instrutor.mediaTexto, '5,0');
     });
   });
 
   group('Banco de questões', () {
-    test('filtra por categoria e busca', () {
+    test('filtra por categoria e busca', () async {
       final viewModel = BancoQuestoesViewModel(service: questoes);
+      await viewModel.carregar();
       viewModel.filtrarCategoria('Primeiros socorros');
       expect(viewModel.questoes, hasLength(2));
 
@@ -128,7 +139,7 @@ void main() {
       expect(viewModel.questoes, hasLength(viewModel.totalNoBanco));
     });
 
-    test('editor controla opções e marcação da correta', () {
+    test('editor controla opções e marcação da correta', () async {
       final viewModel = EditarQuestaoViewModel(service: questoes);
       expect(viewModel.titulo, 'Nova questão');
       expect(viewModel.quantidadeOpcoes, 4);
@@ -144,7 +155,7 @@ void main() {
       expect(viewModel.podeRemoverOpcao, isFalse);
 
       expect(
-        viewModel.salvar(
+        await viewModel.salvar(
           enunciado: 'Pergunta',
           opcoes: ['A', 'B', 'C', 'D', ''],
         ),
@@ -154,14 +165,14 @@ void main() {
 
       viewModel.marcarCorreta(1);
       viewModel.selecionarCategoria('Meio ambiente');
-      expect(
-        viewModel.salvar(
-          enunciado: 'Pergunta',
-          opcoes: ['A', 'B', 'C', 'D', ''],
-        ),
-        isNotNull,
+      final salva = viewModel.salvar(
+        enunciado: 'Pergunta',
+        opcoes: ['A', 'B', 'C', 'D', ''],
       );
-      expect(questoes.listar().last.categoria, 'Meio ambiente');
+      expect(viewModel.salvando, isTrue);
+      expect(await salva, isNotNull);
+      expect(viewModel.salvando, isFalse);
+      expect(questoes.todas.last.categoria, 'Meio ambiente');
     });
 
     test('editor carrega questão existente', () {
@@ -175,24 +186,41 @@ void main() {
       expect(viewModel.textoInicialOpcao(2), '60 km/h');
       expect(viewModel.textoInicialOpcao(4), '');
     });
+
+    test('editor mantém categoria vinda da API fora da lista', () async {
+      final externa = await questoes.salvar(
+        enunciado: 'Pergunta antiga',
+        categoria: 'Legislação',
+        opcoes: ['A', 'B', 'C', 'D'],
+        indiceCorreta: 0,
+      );
+      final viewModel = EditarQuestaoViewModel(
+        service: questoes,
+        questao: externa.copiaComCategoria('Sinalização'),
+      );
+      expect(viewModel.categorias, contains('Sinalização'));
+      expect(viewModel.categoria, 'Sinalização');
+    });
   });
 
   group('Novos dados de tela', () {
-    test('hub calcula a melhor nota', () {
+    test('hub calcula a melhor nota', () async {
       final hub = SimuladosViewModel(service: simulados, alunoId: 1);
       expect(hub.melhorNota, isNull);
-      final simulado = hub.iniciar()!;
-      simulados.finalizar(simulado.id, 1, {
+      final simulado = (await hub.iniciar())!;
+      await simulados.finalizar(simulado.id, 1, {
         for (final q in simulado.questoes) q.id: q.opcaoCorreta.id,
       });
+      await hub.carregar();
       expect(hub.melhorNota, 5);
       final resultado = ResultadoSimuladoViewModel(hub.historico.single);
       expect(resultado.erros, 0);
       expect(resultado.mensagem, contains('Você passou'));
     });
 
-    test('banco controla a questão aberta no painel', () {
+    test('banco controla a questão aberta no painel', () async {
       final viewModel = BancoQuestoesViewModel(service: questoes);
+      await viewModel.carregar();
       expect(viewModel.editorAberto, isFalse);
       expect(viewModel.quantidade('Legislação'), 6);
 
@@ -204,30 +232,48 @@ void main() {
       expect(viewModel.selecionada!.id, 2);
 
       // Depois de salvar, a seleção aponta para a versão nova.
-      questoes.salvar(
+      await questoes.salvar(
         id: 2,
         enunciado: 'Novo enunciado',
         categoria: 'Legislação',
         opcoes: ['A', 'B', 'C', 'D'],
         indiceCorreta: 0,
       );
-      viewModel.atualizar(idSalvo: 2);
+      await viewModel.atualizar(idSalvo: 2);
       expect(viewModel.selecionada!.enunciado, 'Novo enunciado');
 
-      expect(viewModel.remover(questoes.buscar(2)), isTrue);
+      expect(await viewModel.remover(questoes.buscar(2)), isTrue);
       expect(viewModel.selecionada, isNull);
+      expect(viewModel.totalNoBanco, 11);
     });
 
-    test('editor exclui a questão em edição', () {
+    test('editor exclui a questão em edição', () async {
       final nova = EditarQuestaoViewModel(service: questoes);
-      expect(nova.excluir(), isFalse);
+      expect(await nova.excluir(), isFalse);
 
       final existente = EditarQuestaoViewModel(
         service: questoes,
         questao: questoes.buscar(3),
       );
-      expect(existente.excluir(), isTrue);
-      expect(questoes.listar().any((q) => q.id == 3), isFalse);
+      expect(await existente.excluir(), isTrue);
+      expect(questoes.todas.any((q) => q.id == 3), isFalse);
+    });
+
+    test('ViewModel descartado ignora resposta que chega depois', () async {
+      final hub = SimuladosViewModel(service: simulados, alunoId: 1);
+      final carregando = hub.carregar();
+      hub.dispose();
+      await carregando; // não lança "used after being disposed"
+      expect(hub.descartado, isTrue);
     });
   });
+}
+
+extension on Questao {
+  Questao copiaComCategoria(String categoria) => Questao(
+    id: id,
+    enunciado: enunciado,
+    categoria: categoria,
+    opcoes: opcoes,
+  );
 }

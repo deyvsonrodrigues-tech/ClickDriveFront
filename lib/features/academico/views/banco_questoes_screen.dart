@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/tema.dart';
 import '../../../shared/views/widgets/ui.dart';
 import '../models/questao.dart';
-import '../services/questao_service_local.dart';
-import '../services/simulado_service_local.dart';
+import '../models/regras.dart';
+import '../services/academico_services.dart';
 import '../view_models/banco_questoes_view_model.dart';
 import 'editar_questao_screen.dart';
 
@@ -15,7 +15,7 @@ import 'editar_questao_screen.dart';
 class BancoQuestoesScreen extends StatefulWidget {
   const BancoQuestoesScreen({super.key, required this.service});
 
-  final QuestaoServiceLocal service;
+  final QuestaoService service;
 
   static const larguraPainel = 960.0;
 
@@ -28,6 +28,12 @@ class _BancoQuestoesScreenState extends State<BancoQuestoesScreen> {
 
   bool get _largo =>
       MediaQuery.sizeOf(context).width >= BancoQuestoesScreen.larguraPainel;
+
+  @override
+  void initState() {
+    super.initState();
+    _viewModel.carregar();
+  }
 
   @override
   void dispose() {
@@ -81,7 +87,9 @@ class _BancoQuestoesScreenState extends State<BancoQuestoesScreen> {
       destrutiva: true,
     );
     if (!confirmado || !mounted) return;
-    if (_viewModel.remover(questao)) _avisar('Questão removida.');
+    if (await _viewModel.remover(questao) && mounted) {
+      _avisar('Questão removida.');
+    }
   }
 
   @override
@@ -169,7 +177,7 @@ class _BancoQuestoesScreenState extends State<BancoQuestoesScreen> {
       children: [
         Text(
           '${_viewModel.totalNoBanco} questões · cada simulado sorteia '
-          '${SimuladoServiceLocal.questoesPorSimulado}',
+          '${RegrasSimulado.questoesPorSimulado}',
           style: TextStyle(color: tema.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 14),
@@ -185,8 +193,9 @@ class _BancoQuestoesScreenState extends State<BancoQuestoesScreen> {
           selecionado: _viewModel.categoria,
           onSelecionar: _viewModel.filtrarCategoria,
         ),
-        if (_viewModel.totalNoBanco <
-            SimuladoServiceLocal.questoesPorSimulado) ...[
+        if (!_viewModel.carregando &&
+            _viewModel.erro == null &&
+            _viewModel.totalNoBanco < RegrasSimulado.questoesPorSimulado) ...[
           const SizedBox(height: 12),
           const Aviso(
             texto: 'Com menos de 5 questões no banco, os alunos não conseguem iniciar simulados.',
@@ -198,7 +207,25 @@ class _BancoQuestoesScreenState extends State<BancoQuestoesScreen> {
           Aviso(texto: _viewModel.erro!, tipo: TipoAviso.erro),
         ],
         const SizedBox(height: 14),
-        if (questoes.isEmpty)
+        if (_viewModel.carregando && _viewModel.totalNoBanco == 0)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_viewModel.erro != null && _viewModel.totalNoBanco == 0)
+          Cartao(
+            sombra: false,
+            child: EstadoVazio(
+              icone: Icons.cloud_off_rounded,
+              titulo: 'Não foi possível carregar as questões.',
+              acao: FilledButton.icon(
+                onPressed: _viewModel.carregar,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Tentar novamente'),
+              ),
+            ),
+          )
+        else if (questoes.isEmpty)
           const Cartao(
             sombra: false,
             child: EstadoVazio(

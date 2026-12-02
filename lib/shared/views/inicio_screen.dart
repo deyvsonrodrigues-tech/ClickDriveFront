@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../features/academico/services/avaliacao_service_local.dart';
-import '../../features/academico/services/questao_service_local.dart';
-import '../../features/academico/services/simulado_service_local.dart';
+import '../../features/academico/services/academico_servicos.dart';
 import '../../features/academico/views/avaliacoes_screen.dart';
 import '../../features/academico/views/banco_questoes_screen.dart';
 import '../../features/academico/views/dicas_screen.dart';
@@ -15,18 +13,14 @@ import '../../features/aulas/views/widgets/aulas_widgets.dart';
 import '../view_models/inicio_view_model.dart';
 
 class InicioScreen extends StatefulWidget {
-  const InicioScreen({
-    super.key,
-    this.service,
-    this.questoes,
-    this.simulados,
-    this.avaliacoes,
-  });
+  const InicioScreen({super.key, this.service, this.academico});
 
   final AulaServiceLocal? service;
-  final QuestaoServiceLocal? questoes;
-  final SimuladoServiceLocal? simulados;
-  final AvaliacaoServiceLocal? avaliacoes;
+
+  /// Serviços do módulo acadêmico. Sem eles, vêm da configuração (API por
+  /// padrão); se só [service] for informado (testes e demonstrações), usam
+  /// os dados locais ligados a essas aulas.
+  final AcademicoServicos? academico;
 
   @override
   State<InicioScreen> createState() => _InicioScreenState();
@@ -36,11 +30,11 @@ class _InicioScreenState extends State<InicioScreen> {
   // Instâncias compartilhadas pelas telas durante a demonstração: o banco de
   // questões alimenta os simulados e as avaliações usam as aulas da agenda.
   late final AulaServiceLocal _service = widget.service ?? AulaServiceLocal();
-  late final _questoes = widget.questoes ?? QuestaoServiceLocal();
-  late final _simulados =
-      widget.simulados ?? SimuladoServiceLocal(questoes: _questoes);
-  late final _avaliacoes =
-      widget.avaliacoes ?? AvaliacaoServiceLocal(aulas: _service);
+  late final AcademicoServicos _academico =
+      widget.academico ??
+      (widget.service != null
+          ? AcademicoServicos.local(aulas: _service)
+          : AcademicoServicos.criar(aulas: _service));
   final _viewModel = InicioViewModel();
 
   @override
@@ -129,7 +123,7 @@ class _InicioScreenState extends State<InicioScreen> {
               Icons.star_outline_rounded,
               () => _abrir(
                 AvaliacoesScreen(
-                  service: _avaliacoes,
+                  service: _academico.avaliacoes,
                   sessao: _viewModel.sessao,
                 ),
               ),
@@ -140,7 +134,7 @@ class _InicioScreenState extends State<InicioScreen> {
               Icons.quiz_outlined,
               () => _abrir(
                 SimuladosScreen(
-                  service: _simulados,
+                  service: _academico.simulados,
                   alunoId: _viewModel.sessao.usuarioId,
                 ),
               ),
@@ -174,7 +168,7 @@ class _InicioScreenState extends State<InicioScreen> {
               Icons.star_outline_rounded,
               () => _abrir(
                 AvaliacoesScreen(
-                  service: _avaliacoes,
+                  service: _academico.avaliacoes,
                   sessao: _viewModel.sessao,
                 ),
               ),
@@ -184,7 +178,7 @@ class _InicioScreenState extends State<InicioScreen> {
               'Banco de questões',
               'Cadastre e edite as questões dos simulados',
               Icons.library_books_outlined,
-              () => _abrir(BancoQuestoesScreen(service: _questoes)),
+              () => _abrir(BancoQuestoesScreen(service: _academico.questoes)),
             ),
           ],
           const SizedBox(height: 16),
@@ -192,7 +186,7 @@ class _InicioScreenState extends State<InicioScreen> {
             'Dicas de trânsito',
             'Continue aprendendo a cada dia',
             Icons.lightbulb_outline,
-            () => _abrir(const DicasScreen()),
+            () => _abrir(DicasScreen(service: _academico.dicas)),
           ),
         ],
       ),
