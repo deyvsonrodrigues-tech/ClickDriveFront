@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/tema.dart';
-import 'shared/views/inicio_screen.dart';
+import 'features/usuario/views/acesso_screen.dart';
 
 void main() {
   runApp(const ClickDriveApp());
@@ -17,7 +17,8 @@ class ClickDriveApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTema.claro,
       darkTheme: AppTema.escuro,
-      home: const InicioScreen(),
+      // Login primeiro (RF02); depois, o menu do usuário autenticado.
+      home: const AcessoScreen(),
     );
   }
 }

@@ -63,10 +63,54 @@ class ClienteApiAcademico {
   Future<void> delete(String caminho) =>
       _enviar(() => _client.delete(_uri(caminho), headers: _cabecalhos));
 
-  Future<dynamic> _enviar(Future<http.Response> Function() requisicao) async {
-    final http.Response resposta;
+  Future<dynamic> patch(String caminho, [Object? corpo]) => _enviar(
+    () => _client.patch(
+      _uri(caminho),
+      headers: _cabecalhos,
+      body: corpo == null ? null : jsonEncode(corpo),
+    ),
+  );
+
+  /// `multipart/form-data` com campos de texto e um arquivo (ex.: PDF).
+  Future<dynamic> postMultipart(
+    String caminho, {
+    required Map<String, String> campos,
+    required String campoArquivo,
+    required List<int> bytes,
+    required String nomeArquivo,
+  }) => _enviar(() async {
+    final requisicao = http.MultipartRequest('POST', _uri(caminho))
+      ..headers['Accept'] = 'application/json'
+      ..fields.addAll(campos)
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          campoArquivo,
+          bytes,
+          filename: nomeArquivo,
+        ),
+      );
+    return http.Response.fromStream(await _client.send(requisicao));
+  });
+
+  /// Envia um formulário (`application/x-www-form-urlencoded`) sem seguir
+  /// redirecionamentos e devolve a resposta crua: quem chama interpreta o
+  /// status e o destino. Só a falta de conexão vira [ErroApi].
+  Future<http.Response> postFormulario(
+    String caminho,
+    Map<String, String> campos,
+  ) => _transmitir(() async {
+    final requisicao = http.Request('POST', _uri(caminho))
+      ..followRedirects = false
+      ..headers['Accept'] = 'text/html,application/json'
+      ..bodyFields = campos;
+    return http.Response.fromStream(await _client.send(requisicao));
+  });
+
+  Future<http.Response> _transmitir(
+    Future<http.Response> Function() requisicao,
+  ) async {
     try {
-      resposta = await requisicao().timeout(limiteTempo);
+      return await requisicao().timeout(limiteTempo);
     } on TimeoutException {
       throw const ErroApi(
         'A API demorou demais para responder. Tente novamente.',
@@ -77,6 +121,10 @@ class ClienteApiAcademico {
         'Verifique se ela está rodando.',
       );
     }
+  }
+
+  Future<dynamic> _enviar(Future<http.Response> Function() requisicao) async {
+    final resposta = await _transmitir(requisicao);
 
     final corpo = utf8.decode(resposta.bodyBytes);
     if (resposta.statusCode >= 200 && resposta.statusCode < 300) {
