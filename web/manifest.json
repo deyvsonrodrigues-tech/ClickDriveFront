@@ -1,11 +1,11 @@
 {
-    "name": "click_drive_dev2",
-    "short_name": "click_drive_dev2",
+    "name": "clickdrive_front",
+    "short_name": "clickdrive_front",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "ClickDrive - Sistema de Gestão Integrada para Autoescolas (front-end)",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
