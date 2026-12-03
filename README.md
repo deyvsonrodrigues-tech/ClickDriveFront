@@ -148,3 +148,30 @@ A interface segue a proposta de UI aprovada (vermelho suave como destaque, neutr
 - `lib/shared/views/widgets/ui.dart`: componentes base — `PaginaApp` (cabeçalho com voltar, conteúdo centralizado e rodapé fixo), `Cartao`, `BotaoIcone`, `RotuloSecao`, `Aviso`, `EstadoVazio`, `Selo`, `AvatarIniciais`, `BlocoData`, `CampoBusca`, `FiltrosPilula` e `confirmar(...)`.
 - Fonte em `assets/fonts/` (licença SIL OFL em `assets/fonts/OFL.txt`).
 
+
+### Como executar
+
+Pré-requisitos: Flutter 3.47 (Dart 3.13) e, para o fluxo completo, a [clickDriveAPI](https://github.com/deyvsonrodrigues-tech/clickDriveAPI) rodando (porta padrão 8081).
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```
+
+Configuração por `--dart-define`:
+
+| Variável | Efeito |
+| --- | --- |
+| `API_BASE_URL` | Endereço da API. Padrão: `http://10.0.2.2:8081` no emulador Android e `http://localhost:8081` nas outras plataformas. Em celular físico use o IP da máquina na rede local, por exemplo `http://192.168.0.10:8081`. |
+| `ACADEMICO_FONTE=local` | Modo de demonstração com dados fictícios em memória, sem API. |
+| `API_INTEGRACAO_URL` | Ativa os testes contra a API real (`test/integracao/` e `test/features/usuario/integracao_api_real_test.dart`). Use somente uma base de teste: os testes criam dados. |
+
+APK:
+
+```bash
+flutter build apk --debug
+flutter build apk --release --dart-define=API_BASE_URL=http://<ip-da-api>:8081
+```
+
+O build de release ainda é assinado com a chave de debug (`android/app/build.gradle.kts`). Para publicar, configure uma chave própria fora do repositório.

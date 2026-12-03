@@ -1,6 +1,43 @@
 # Aulas e agenda — Dev 2
 
-Implementação local e navegável, sem HTTP, autenticação ou pagamento real. Os dados ficam na memória da instância de `AulaServiceLocal` compartilhada pelo menu e são reiniciados ao reiniciar o aplicativo.
+As telas usam a interface `AulaService`, com duas implementações:
+
+- `AulaServiceApi` (`services/api/`): consome a clickDriveAPI. É a fonte usada no fluxo normal, depois do login do Dev 1, quando `ACADEMICO_FONTE` não é `local`.
+- `AulaServiceMemoria`: envolve o `AulaServiceLocal` (dados fictícios em memória). É usada no modo de demonstração do menu, com `--dart-define=ACADEMICO_FONTE=local`, e nos testes.
+
+O texto abaixo da seção "Integração com a API" registra a entrega original, que era apenas local.
+
+## Integração com a API
+
+Contratos conferidos no código da [deyvsonrodrigues-tech/clickDriveAPI, revisão 594089c](https://github.com/deyvsonrodrigues-tech/clickDriveAPI/tree/594089c835197193e30af7a7276ad68fdec6a194) e exercitados contra essa API rodando localmente (H2 em memória, porta 8081).
+
+| Operação | Endpoint |
+| --- | --- |
+| Aulas do aluno / do instrutor | `GET /aulas/aluno/{id}`, `GET /aulas/instrutor/{id}` (`size=500`) |
+| Detalhe (aluno) | `GET /alunos/{alunoId}/aulas/{id}` |
+| Detalhe (instrutor) | `GET /aulas/{id}`, com conferência de que a aula é do instrutor |
+| Dados do instrutor (nome, categoria, valor da hora, aprovação) | `GET /instrutores/{id}/profissional` |
+| Nome do aluno | `GET /alunos/{id}` |
+| Disponibilidades | `GET /instrutores/{id}/disponibilidades`, `POST`, `PUT /{dispId}`, `DELETE /{dispId}` |
+| Solicitar aula (RF07) | `POST /alunos/{alunoId}/aulas` com `instrutorId`, `data`, `horario`, `categoriaVeiculo` |
+| Cancelar aula (RF19) | `PATCH /alunos/{alunoId}/aulas/{id}/cancelar` |
+| Aceitar / recusar (RF13) | `PATCH /aulas/{id}/confirmar`, `PATCH /aulas/{id}/cancelar` |
+| Concluir aula (libera a avaliação do RF09) | `PATCH /aulas/{id}/concluir` |
+
+Decisões e divergências na integração:
+
+- `GET /alunos/{id}/aulas/historico` e `GET /instrutores/{id}/agenda/semana` não são usados: a API guarda as respostas em cache e não limpa o cache quando o status da aula muda. Foi confirmado que o histórico continuava `SOLICITADA` depois do aceite. As listas usam `/aulas/aluno/{id}` e `/aulas/instrutor/{id}`, que não têm cache.
+- Os horários livres são calculados no aplicativo: blocos de 1 hora dentro de cada disponibilidade ativa, depois do horário atual e sem sobrepor aulas ativas do instrutor ou do aluno. A API não tem endpoint de horários livres.
+- O cancelamento pela API exige 1 dia (24 horas) de antecedência, regra do `AlunoAulaService`. O aplicativo mostra esse prazo. A UC07 fala em 12 horas, regra mantida apenas nos dados locais. A divergência precisa ser decidida pela equipe.
+- A API não tem local de encontro, observações nem justificativa de recusa. Com a API, esses campos não aparecem e a recusa só pede confirmação.
+- A proteção da UC09 (não editar ou remover disponibilidade com aula futura solicitada ou confirmada) e a checagem de sobreposição são feitas no aplicativo antes da chamada, porque a API não protege a remoção.
+- A ação "Concluir aula" foi adicionada para o instrutor, depois do início da aula, porque a avaliação do RF09 só aceita aulas concluídas.
+- O ID usado nas chamadas é o do usuário logado (`@MapsId`: id do aluno = id do instrutor = id do usuário).
+
+Testes:
+
+- `test/features/aulas/aula_service_api_test.dart`: contratos HTTP com `MockClient` (caminhos, corpos, erros, regras).
+- `test/integracao/clickdrive_fluxos_api_real_test.dart`: fluxos entre módulos contra a API real. É ignorado por padrão; para rodar, suba a API e execute `flutter test --dart-define=API_INTEGRACAO_URL=http://localhost:8081 test/integracao`. Ele cria dados, então use somente uma base de teste.
 
 ## Evidência e rastreabilidade
 
