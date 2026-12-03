@@ -1,13 +1,13 @@
 import '../data/aulas_ficticias.dart';
 import '../models/aula.dart';
 import '../models/disponibilidade.dart';
+import 'aula_service.dart';
+import 'regra_aula_exception.dart';
 
-class RegraAulaException implements Exception {
-  const RegraAulaException(this.mensagem);
+export 'regra_aula_exception.dart';
 
-  final String mensagem;
-}
-
+/// Regras do módulo de aulas em memória (dados fictícios). Usado pelos testes
+/// e pelo modo de demonstração por meio de `AulaServiceMemoria`.
 class AulaServiceLocal {
   AulaServiceLocal({
     DateTime Function()? relogio,
@@ -164,6 +164,18 @@ class AulaServiceLocal {
     final impedimento = impedimentoCancelamento(aula);
     if (impedimento != null) throw RegraAulaException(impedimento);
     _substituir(aula.comStatus(StatusAula.cancelada));
+  }
+
+  String? impedimentoConclusao(Aula aula) =>
+      impedimentoConclusaoPadrao(aula, agora);
+
+  /// Instrutor conclui a aula confirmada depois do horário de início.
+  void concluir(int id, SessaoAulas sessao) {
+    _exigirPerfil(sessao, PerfilAulas.instrutor);
+    final aula = buscarAula(id, sessao);
+    final impedimento = impedimentoConclusao(aula);
+    if (impedimento != null) throw RegraAulaException(impedimento);
+    _substituir(aula.comStatus(StatusAula.concluida));
   }
 
   void responder(

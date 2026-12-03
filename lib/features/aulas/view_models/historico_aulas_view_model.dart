@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import '../../academico/view_models/notificacao_segura.dart';
 import '../models/aula.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
+import '../services/regra_aula_exception.dart';
 
 /// Período de filtro, com início e fim inclusivos (apenas a data importa).
 class PeriodoAulas {
@@ -12,16 +14,20 @@ class PeriodoAulas {
 }
 
 /// RF08 (aluno) e RF13 (instrutor) - lista de aulas com filtros.
-class HistoricoAulasViewModel extends ChangeNotifier {
+class HistoricoAulasViewModel extends ChangeNotifier with NotificacaoSegura {
   HistoricoAulasViewModel({required this._service, required this.sessao})
     : _status = sessao.perfil == PerfilAulas.instrutor
           ? StatusAula.solicitada
           : null;
 
-  final AulaServiceLocal _service;
+  final AulaService _service;
   final SessaoAulas sessao;
   StatusAula? _status;
   PeriodoAulas? _periodo;
+  List<Aula> _todas = const [];
+  bool _carregando = false;
+  bool _carregou = false;
+  String? _erro;
 
   bool get ehInstrutor => sessao.perfil == PerfilAulas.instrutor;
   String get titulo => ehInstrutor ? 'Solicitações de aula' : 'Minhas aulas';
@@ -31,8 +37,13 @@ class HistoricoAulasViewModel extends ChangeNotifier {
   StatusAula? get status => _status;
   PeriodoAulas? get periodo => _periodo;
   DateTime get agora => _service.agora;
+  bool get carregando => _carregando;
 
-  List<Aula> get aulas => _service.listarAulas(sessao).where((aula) {
+  /// Se a lista já foi lida ao menos uma vez com sucesso.
+  bool get carregou => _carregou;
+  String? get erro => _erro;
+
+  List<Aula> get aulas => _todas.where((aula) {
     final data = DateTime(aula.inicio.year, aula.inicio.month, aula.inicio.day);
     final periodo = _periodo;
     return (_status == null || aula.status == _status) &&
@@ -40,16 +51,30 @@ class HistoricoAulasViewModel extends ChangeNotifier {
             !data.isBefore(periodo.inicio) && !data.isAfter(periodo.fim));
   }).toList();
 
+  Future<void> carregar() async {
+    _carregando = true;
+    _erro = null;
+    notificar();
+    try {
+      _todas = await _service.listarAulas(sessao);
+      _carregou = true;
+    } on RegraAulaException catch (erro) {
+      _erro = erro.mensagem;
+    }
+    _carregando = false;
+    notificar();
+  }
+
   void filtrarStatus(StatusAula? status) {
     _status = status;
-    notifyListeners();
+    notificar();
   }
 
   void filtrarPeriodo(PeriodoAulas? periodo) {
     _periodo = periodo;
-    notifyListeners();
+    notificar();
   }
 
   /// Recarrega a lista após voltar dos detalhes de uma aula.
-  void atualizar() => notifyListeners();
+  Future<void> atualizar() => carregar();
 }

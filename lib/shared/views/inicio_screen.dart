@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../features/academico/services/academico_servicos.dart';
 import '../../features/academico/services/api/academico_api_config.dart';
+import '../../features/academico/services/api/cliente_api.dart';
 import '../../features/academico/views/avaliacoes_screen.dart';
 import '../../features/academico/views/banco_questoes_screen.dart';
 import '../../features/academico/views/dicas_screen.dart';
 import '../../features/academico/views/simulados_screen.dart';
 import '../../features/aulas/models/aula.dart';
+import '../../features/aulas/services/api/aula_service_api.dart';
+import '../../features/aulas/services/aula_service.dart';
 import '../../features/aulas/services/aula_service_local.dart';
+import '../../features/aulas/services/aula_service_memoria.dart';
 import '../../features/aulas/views/agenda_instrutor_screen.dart';
 import '../../features/aulas/views/disponibilidade_screen.dart';
 import '../../features/aulas/views/historico_aulas_screen.dart';
@@ -25,6 +29,7 @@ class InicioScreen extends StatefulWidget {
   const InicioScreen({
     super.key,
     this.service,
+    this.aulas,
     this.academico,
     this.usuario,
     this.usuarios,
@@ -32,7 +37,12 @@ class InicioScreen extends StatefulWidget {
     this.aoAtualizarUsuario,
   });
 
+  /// Dados locais de aulas (testes e demonstração). Sem ele, o usuário
+  /// autenticado usa a clickDriveAPI.
   final AulaServiceLocal? service;
+
+  /// Serviço de aulas já pronto (testes). Tem prioridade sobre [service].
+  final AulaService? aulas;
 
   /// Serviços do módulo acadêmico. Sem eles, vêm da configuração (API por
   /// padrão); se só [service] for informado (testes e demonstrações), usam
@@ -56,7 +66,23 @@ class InicioScreen extends StatefulWidget {
 class _InicioScreenState extends State<InicioScreen> {
   // Instâncias compartilhadas pelas telas durante a demonstração: o banco de
   // questões alimenta os simulados e as avaliações usam as aulas da agenda.
-  late final AulaServiceLocal _service = widget.service ?? AulaServiceLocal();
+  late final AulaServiceLocal _service =
+      widget.service ??
+      switch (widget.aulas) {
+        final AulaServiceMemoria memoria => memoria.local,
+        _ => AulaServiceLocal(),
+      };
+
+  /// Aulas e agenda (Dev 2) pela API quando há usuário autenticado e nenhum
+  /// serviço local foi informado; senão, dados locais de demonstração.
+  late final AulaService _aulas =
+      widget.aulas ??
+      (widget.usuario != null &&
+              widget.service == null &&
+              AcademicoApiConfig.usarApi
+          ? AulaServiceApi(ClienteApiAcademico())
+          : AulaServiceMemoria(_service));
+  late final bool _aulasPelaApi = _aulas is! AulaServiceMemoria;
   late final AcademicoServicos _academico =
       widget.academico ??
       (widget.service != null
@@ -109,10 +135,18 @@ class _InicioScreenState extends State<InicioScreen> {
       ? _viewModel.sessaoApi
       : _viewModel.sessao;
 
-  /// A agenda (módulo de aulas) só conhece os instrutores dos dados locais.
-  bool _temAgendaLocal(int instrutorId) {
+  /// Sessão das telas de aulas: o usuário autenticado (API) ou a sessão de
+  /// demonstração dos dados locais.
+  SessaoAulas get _sessaoAulas =>
+      _aulasPelaApi ? _viewModel.sessaoApi : _viewModel.sessao;
+
+  /// Pela API, todo instrutor aprovado tem agenda. Nos dados locais, só os
+  /// instrutores fictícios.
+  bool _temAgenda(int instrutorId) {
+    final aulas = _aulas;
+    if (aulas is! AulaServiceMemoria) return true;
     try {
-      _service.instrutor(instrutorId);
+      aulas.local.instrutor(instrutorId);
       return true;
     } catch (_) {
       return false;
@@ -139,11 +173,11 @@ class _InicioScreenState extends State<InicioScreen> {
           () => _abrir(
             BuscaInstrutoresScreen(
               service: servicos.buscaInstrutores,
-              agendaDisponivel: _temAgendaLocal,
+              agendaDisponivel: _temAgenda,
               abrirAgenda: (instrutor) => _abrir(
                 AgendaInstrutorScreen(
-                  service: _service,
-                  sessao: _viewModel.sessao,
+                  service: _aulas,
+                  sessao: _sessaoAulas,
                   instrutorId: instrutor.id,
                 ),
               ),
@@ -229,11 +263,14 @@ class _InicioScreenState extends State<InicioScreen> {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 16),
-          AvisoAulas(
-            texto: _viewModel.usuario == null
-                ? 'Demonstração com dados fictícios. Escolha um perfil para experimentar. As alterações duram até reiniciar o aplicativo.'
-                : 'Agenda, solicitações e histórico de aulas ainda usam dados locais de demonstração, que duram até reiniciar o aplicativo.',
-          ),
+          if (_viewModel.usuario == null)
+            const AvisoAulas(
+              texto: 'Demonstração com dados fictícios. Escolha um perfil para experimentar. As alterações duram até reiniciar o aplicativo.',
+            )
+          else if (!_aulasPelaApi)
+            const AvisoAulas(
+              texto: 'Agenda, solicitações e histórico de aulas usam dados locais de demonstração, que duram até reiniciar o aplicativo.',
+            ),
           if (_viewModel.perfisDisponiveis.length > 1) ...[
             const SizedBox(height: 16),
             SegmentedButton<PerfilMenu>(
@@ -271,27 +308,27 @@ class _InicioScreenState extends State<InicioScreen> {
           const SizedBox(height: 12),
           ..._entradasUsuario(),
           if (_viewModel.ehAluno) ...[
-            _entrada(
-              'Agenda do instrutor',
-              'Carlos Eduardo • Categoria B',
-              Icons.calendar_month_outlined,
-              () => _abrir(
-                AgendaInstrutorScreen(
-                  service: _service,
-                  sessao: _viewModel.sessao,
-                  instrutorId: 10,
+            // Exemplo fixo só nos dados locais; com a API, a agenda é aberta
+            // a partir de "Buscar instrutores".
+            if (!_aulasPelaApi)
+              _entrada(
+                'Agenda do instrutor',
+                'Carlos Eduardo • Categoria B',
+                Icons.calendar_month_outlined,
+                () => _abrir(
+                  AgendaInstrutorScreen(
+                    service: _aulas,
+                    sessao: _sessaoAulas,
+                    instrutorId: 10,
+                  ),
                 ),
               ),
-            ),
             _entrada(
               'Minhas aulas',
               'Histórico, detalhes e cancelamento',
               Icons.event_note_outlined,
               () => _abrir(
-                HistoricoAulasScreen(
-                  service: _service,
-                  sessao: _viewModel.sessao,
-                ),
+                HistoricoAulasScreen(service: _aulas, sessao: _sessaoAulas),
               ),
             ),
             _entrada(
@@ -322,10 +359,7 @@ class _InicioScreenState extends State<InicioScreen> {
               'Analise, aceite ou recuse solicitações',
               Icons.inbox_outlined,
               () => _abrir(
-                HistoricoAulasScreen(
-                  service: _service,
-                  sessao: _viewModel.sessao,
-                ),
+                HistoricoAulasScreen(service: _aulas, sessao: _sessaoAulas),
               ),
             ),
             _entrada(
@@ -333,10 +367,7 @@ class _InicioScreenState extends State<InicioScreen> {
               'Gerencie seus dias e horários semanais',
               Icons.edit_calendar_outlined,
               () => _abrir(
-                DisponibilidadeScreen(
-                  service: _service,
-                  sessao: _viewModel.sessao,
-                ),
+                DisponibilidadeScreen(service: _aulas, sessao: _sessaoAulas),
               ),
             ),
             _entrada(

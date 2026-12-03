@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aula.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
 import '../view_models/historico_aulas_view_model.dart';
 import 'aula_detalhe_screen.dart';
 import 'widgets/aulas_widgets.dart';
@@ -13,7 +13,7 @@ class HistoricoAulasScreen extends StatefulWidget {
     required this.sessao,
   });
 
-  final AulaServiceLocal service;
+  final AulaService service;
   final SessaoAulas sessao;
 
   @override
@@ -25,6 +25,12 @@ class _HistoricoAulasScreenState extends State<HistoricoAulasScreen> {
     service: widget.service,
     sessao: widget.sessao,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _viewModel.carregar();
+  }
 
   @override
   void dispose() {
@@ -122,7 +128,14 @@ class _HistoricoAulasScreenState extends State<HistoricoAulasScreen> {
               ),
             ),
             Expanded(
-              child: aulas.isEmpty
+              child:
+                  (_viewModel.carregando && !_viewModel.carregou) ||
+                      (_viewModel.erro != null && !_viewModel.carregando)
+                  ? EstadoAulas(
+                      erro: _viewModel.carregando ? null : _viewModel.erro,
+                      aoTentarNovamente: _viewModel.carregar,
+                    )
+                  : aulas.isEmpty
                   ? ListView(
                       padding: const EdgeInsets.all(16),
                       children: const [

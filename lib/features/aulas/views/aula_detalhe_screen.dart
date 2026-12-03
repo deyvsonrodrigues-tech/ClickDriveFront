@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aula.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
 import '../view_models/aula_detalhe_view_model.dart';
 import 'widgets/aulas_widgets.dart';
 
@@ -13,7 +13,7 @@ class AulaDetalheScreen extends StatefulWidget {
     required this.aulaId,
   });
 
-  final AulaServiceLocal service;
+  final AulaService service;
   final SessaoAulas sessao;
   final int aulaId;
 
@@ -29,6 +29,12 @@ class _AulaDetalheScreenState extends State<AulaDetalheScreen> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _viewModel.carregar();
+  }
+
+  @override
   void dispose() {
     _viewModel.dispose();
     super.dispose();
@@ -40,12 +46,13 @@ class _AulaDetalheScreenState extends State<AulaDetalheScreen> {
     final confirmado = await confirmarAcaoAula(
       context,
       titulo: 'Cancelar aula?',
-      mensagem: 'O horário será liberado na agenda. Esta ação exige pelo menos 12 horas de antecedência.',
+      mensagem:
+          'O horário será liberado na agenda. Esta ação exige pelo menos ${_viewModel.prazoCancelamento} de antecedência.',
       acao: 'Confirmar cancelamento',
     );
     if (!mounted) return;
     _viewModel.definirOcupado(false);
-    if (confirmado) _viewModel.cancelar();
+    if (confirmado) await _viewModel.cancelar();
   }
 
   Future<void> _responder(bool aceitar) async {
@@ -60,18 +67,39 @@ class _AulaDetalheScreenState extends State<AulaDetalheScreen> {
         mensagem: 'A aula será confirmada e aparecerá atualizada em Minhas aulas para o aluno.',
         acao: 'Confirmar aceite',
       );
-    } else {
+    } else if (_viewModel.registraDetalhes) {
       motivo = await showDialog<String>(
         context: context,
         builder: (_) => const _RecusaDialog(),
       );
       confirmado = motivo != null;
+    } else {
+      confirmado = await confirmarAcaoAula(
+        context,
+        titulo: 'Recusar solicitação?',
+        mensagem: 'A aula será cancelada e o horário liberado.',
+        acao: 'Confirmar recusa',
+      );
     }
     if (!mounted) return;
     _viewModel.definirOcupado(false);
     if (confirmado) {
-      _viewModel.responder(aceitar: aceitar, motivo: motivo ?? '');
+      await _viewModel.responder(aceitar: aceitar, motivo: motivo ?? '');
     }
+  }
+
+  Future<void> _concluir() async {
+    if (_viewModel.ocupado) return;
+    _viewModel.definirOcupado(true);
+    final confirmado = await confirmarAcaoAula(
+      context,
+      titulo: 'Concluir aula?',
+      mensagem: 'Confirme que a aula foi realizada. Depois disso o aluno poderá avaliá-la.',
+      acao: 'Confirmar conclusão',
+    );
+    if (!mounted) return;
+    _viewModel.definirOcupado(false);
+    if (confirmado) await _viewModel.concluir();
   }
 
   @override
@@ -82,13 +110,14 @@ class _AulaDetalheScreenState extends State<AulaDetalheScreen> {
       if (aula == null) {
         return AulasPagina(
           titulo: 'Detalhes da aula',
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: AvisoAulas(texto: _viewModel.erroCarregamento, erro: true),
+          child: EstadoAulas(
+            erro: _viewModel.carregando ? null : _viewModel.erroCarregamento,
+            aoTentarNovamente: _viewModel.carregar,
           ),
         );
       }
       final impedimento = _viewModel.impedimentoCancelamento;
+      final impedimentoConclusao = _viewModel.impedimentoConclusao;
       final ocupado = _viewModel.ocupado;
       return AulasPagina(
         titulo: 'Detalhes da aula',
@@ -129,7 +158,8 @@ class _AulaDetalheScreenState extends State<AulaDetalheScreen> {
                     _campo('Categoria', aula.categoriaVeiculo),
                     _campo('Duração', '1 hora'),
                     _campo('Valor da aula', valorAula(aula.valor)),
-                    _campo('Local de encontro', aula.local),
+                    if (aula.local.isNotEmpty)
+                      _campo('Local de encontro', aula.local),
                     if (aula.observacoes.isNotEmpty)
                       _campo('Observações', aula.observacoes),
                     if (aula.motivoRecusa.isNotEmpty)
@@ -139,9 +169,15 @@ class _AulaDetalheScreenState extends State<AulaDetalheScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_viewModel.processando) ...[
+              const LinearProgressIndicator(),
+              const SizedBox(height: 16),
+            ],
             if (_viewModel.podeCancelar) ...[
               AvisoAulas(
-                texto: impedimento ?? 'Cancelamento permitido com pelo menos 12 horas de antecedência.',
+                texto:
+                    impedimento ??
+                    'Cancelamento permitido com pelo menos ${_viewModel.prazoCancelamento} de antecedência.',
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
@@ -161,6 +197,19 @@ class _AulaDetalheScreenState extends State<AulaDetalheScreen> {
                 onPressed: ocupado ? null : () => _responder(false),
                 icon: const Icon(Icons.close),
                 label: const Text('Recusar aula'),
+              ),
+            ],
+            if (_viewModel.podeConcluir) ...[
+              if (impedimentoConclusao != null) ...[
+                AvisoAulas(texto: impedimentoConclusao),
+                const SizedBox(height: 16),
+              ],
+              FilledButton.icon(
+                onPressed: impedimentoConclusao != null || ocupado
+                    ? null
+                    : _concluir,
+                icon: const Icon(Icons.task_alt),
+                label: const Text('Concluir aula'),
               ),
             ],
           ],

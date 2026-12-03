@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aula.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
 import '../view_models/agenda_instrutor_view_model.dart';
 import 'aula_detalhe_screen.dart';
 import 'solicitar_aula_screen.dart';
@@ -15,7 +15,7 @@ class AgendaInstrutorScreen extends StatefulWidget {
     required this.instrutorId,
   });
 
-  final AulaServiceLocal service;
+  final AulaService service;
   final SessaoAulas sessao;
   final int instrutorId;
 
@@ -29,6 +29,12 @@ class _AgendaInstrutorScreenState extends State<AgendaInstrutorScreen> {
     sessao: widget.sessao,
     instrutorId: widget.instrutorId,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _viewModel.carregar();
+  }
 
   @override
   void dispose() {
@@ -91,6 +97,15 @@ class _AgendaInstrutorScreenState extends State<AgendaInstrutorScreen> {
       listenable: _viewModel,
       builder: (context, _) {
         final instrutor = _viewModel.instrutor;
+        if (instrutor == null) {
+          return AulasPagina(
+            titulo: 'Agenda do instrutor',
+            child: EstadoAulas(
+              erro: _viewModel.carregando ? null : _viewModel.erro,
+              aoTentarNovamente: _viewModel.carregar,
+            ),
+          );
+        }
         final horarios = _viewModel.horariosLivres;
         return AulasPagina(
           titulo: 'Agenda do instrutor',
@@ -154,7 +169,20 @@ class _AgendaInstrutorScreenState extends State<AgendaInstrutorScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              if (horarios.isEmpty)
+              if (_viewModel.carregando)
+                const Center(child: CircularProgressIndicator())
+              else if (_viewModel.erro != null) ...[
+                AvisoAulas(texto: _viewModel.erro!, erro: true),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: _viewModel.carregar,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Tentar novamente'),
+                  ),
+                ),
+              ] else if (horarios.isEmpty)
                 const AvisoAulas(
                   texto: 'Nenhum horário livre neste dia. Escolha outra data para consultar a agenda.',
                 )

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:clickdrive_front/core/tema.dart';
+import 'package:clickdrive_front/features/aulas/services/aula_service_memoria.dart';
 import 'package:clickdrive_front/features/aulas/views/agenda_instrutor_screen.dart';
 import 'package:clickdrive_front/features/usuario/models/candidatura.dart';
 import 'package:clickdrive_front/features/usuario/views/acesso_screen.dart';
@@ -49,7 +50,10 @@ Future<void> escolherCategoria(WidgetTester tester, String categoria) async {
 
 void main() {
   testWidgets('login recusado, entrada do aluno e saída', (tester) async {
-    await abrir(tester, AcessoScreen(servicos: servicosFalsos()));
+    await abrir(
+      tester,
+      AcessoScreen(servicos: servicosFalsos(), aulas: AulaServiceMemoria()),
+    );
 
     await tester.tap(find.widgetWithText(FilledButton, 'Entrar'));
     await tester.pumpAndSettle();
@@ -86,7 +90,10 @@ void main() {
     final autenticacao = FakeAutenticacao();
     await abrir(
       tester,
-      AcessoScreen(servicos: servicosFalsos(autenticacao: autenticacao)),
+      AcessoScreen(
+        servicos: servicosFalsos(autenticacao: autenticacao),
+        aulas: AulaServiceMemoria(),
+      ),
     );
     await tocar(tester, find.text('Ainda não tem conta? Cadastre-se'));
 
@@ -134,7 +141,13 @@ void main() {
     tester,
   ) async {
     final perfil = FakePerfil();
-    await abrir(tester, AcessoScreen(servicos: servicosFalsos(perfil: perfil)));
+    await abrir(
+      tester,
+      AcessoScreen(
+        servicos: servicosFalsos(perfil: perfil),
+        aulas: AulaServiceMemoria(),
+      ),
+    );
     await entrar(tester, 'carlos@email.com');
 
     // Aluno e instrutor: o seletor mostra só esses dois perfis.
@@ -185,7 +198,10 @@ void main() {
   testWidgets('aluno busca instrutor e abre a agenda do módulo de aulas', (
     tester,
   ) async {
-    await abrir(tester, AcessoScreen(servicos: servicosFalsos()));
+    await abrir(
+      tester,
+      AcessoScreen(servicos: servicosFalsos(), aulas: AulaServiceMemoria()),
+    );
     await entrar(tester, 'ana@email.com');
     await tocar(tester, find.text('Buscar instrutores'));
 
@@ -322,7 +338,10 @@ void main() {
     final service = FakeCandidaturas([candidatura(1)]);
     await abrir(
       tester,
-      AcessoScreen(servicos: servicosFalsos(candidaturas: service)),
+      AcessoScreen(
+        servicos: servicosFalsos(candidaturas: service),
+        aulas: AulaServiceMemoria(),
+      ),
     );
     await entrar(tester, 'admin@email.com');
     expect(find.text('Olá, Administração'), findsOneWidget);
@@ -349,7 +368,7 @@ void main() {
     addTearDown(tester.view.reset);
     final servicos = servicosFalsos();
     final telas = <Widget>[
-      AcessoScreen(servicos: servicos),
+      AcessoScreen(servicos: servicos, aulas: AulaServiceMemoria()),
       PerfilScreen(
         service: FakePerfil()..usuario = aluna,
         usuario: aluna,

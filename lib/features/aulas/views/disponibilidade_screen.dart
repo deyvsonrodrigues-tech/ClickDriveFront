@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/aula.dart';
 import '../models/disponibilidade.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
 import '../view_models/disponibilidade_view_model.dart';
 import 'editar_disponibilidade_screen.dart';
 import 'widgets/aulas_widgets.dart';
@@ -14,7 +14,7 @@ class DisponibilidadeScreen extends StatefulWidget {
     required this.sessao,
   });
 
-  final AulaServiceLocal service;
+  final AulaService service;
   final SessaoAulas sessao;
 
   @override
@@ -26,6 +26,12 @@ class _DisponibilidadeScreenState extends State<DisponibilidadeScreen> {
     service: widget.service,
     sessao: widget.sessao,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _viewModel.carregar();
+  }
 
   @override
   void dispose() {
@@ -40,6 +46,7 @@ class _DisponibilidadeScreenState extends State<DisponibilidadeScreen> {
           service: widget.service,
           sessao: widget.sessao,
           disponibilidade: disponibilidade,
+          categoria: _viewModel.carregou ? _viewModel.categoria : '',
         ),
       ),
     );
@@ -65,7 +72,7 @@ class _DisponibilidadeScreenState extends State<DisponibilidadeScreen> {
       acao: 'Remover horário',
     );
     if (!confirmado || !mounted) return;
-    if (_viewModel.remover(disponibilidade)) {
+    if (await _viewModel.remover(disponibilidade) && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Disponibilidade removida.')),
       );
@@ -85,6 +92,15 @@ class _DisponibilidadeScreenState extends State<DisponibilidadeScreen> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
+        if (!_viewModel.carregou) {
+          return AulasPagina(
+            titulo: 'Disponibilidade',
+            child: EstadoAulas(
+              erro: _viewModel.carregando ? null : _viewModel.erro,
+              aoTentarNovamente: _viewModel.carregar,
+            ),
+          );
+        }
         final disponibilidades = _viewModel.disponibilidades;
         return AulasPagina(
           titulo: 'Disponibilidade',
@@ -97,7 +113,7 @@ class _DisponibilidadeScreenState extends State<DisponibilidadeScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Os horários se repetem toda semana. Cada aula ocupa 1 hora nesta demonstração.',
+                'Os horários se repetem toda semana. Cada aula ocupa 1 hora.',
               ),
               const SizedBox(height: 16),
               FilledButton.icon(

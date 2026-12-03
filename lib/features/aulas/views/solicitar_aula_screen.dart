@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/aula.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
 import '../view_models/solicitar_aula_view_model.dart';
 import 'widgets/aulas_widgets.dart';
 
@@ -14,7 +14,7 @@ class SolicitarAulaScreen extends StatefulWidget {
     required this.inicio,
   });
 
-  final AulaServiceLocal service;
+  final AulaService service;
   final SessaoAulas sessao;
   final int instrutorId;
   final DateTime inicio;
@@ -35,6 +35,12 @@ class _SolicitarAulaScreenState extends State<SolicitarAulaScreen> {
   final _observacoes = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _viewModel.carregar();
+  }
+
+  @override
   void dispose() {
     _viewModel.dispose();
     _local.dispose();
@@ -42,25 +48,31 @@ class _SolicitarAulaScreenState extends State<SolicitarAulaScreen> {
     super.dispose();
   }
 
-  void _enviar() {
+  Future<void> _enviar() async {
     if (_viewModel.enviando || !_formulario.currentState!.validate()) return;
-    final id = _viewModel.solicitar(
+    final id = await _viewModel.solicitar(
       local: _local.text,
       observacoes: _observacoes.text,
     );
-    if (id != null) Navigator.pop(context, id);
+    if (id != null && mounted) Navigator.pop(context, id);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final instrutor = _viewModel.instrutor;
-    return AulasPagina(
-      titulo: 'Solicitar aula',
-      child: Form(
-        key: _formulario,
-        child: ListenableBuilder(
-          listenable: _viewModel,
-          builder: (context, _) => ListView(
+  Widget build(BuildContext context) => AulasPagina(
+    titulo: 'Solicitar aula',
+    child: Form(
+      key: _formulario,
+      child: ListenableBuilder(
+        listenable: _viewModel,
+        builder: (context, _) {
+          final instrutor = _viewModel.instrutor;
+          if (instrutor == null) {
+            return EstadoAulas(
+              erro: _viewModel.carregando ? null : _viewModel.erro,
+              aoTentarNovamente: _viewModel.carregar,
+            );
+          }
+          return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               Text(
@@ -92,32 +104,39 @@ class _SolicitarAulaScreenState extends State<SolicitarAulaScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _local,
-                maxLength: 160,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Local de encontro',
-                  hintText: 'Endereço ou ponto de referência',
-                  border: OutlineInputBorder(),
+              if (_viewModel.pedeDetalhes) ...[
+                TextFormField(
+                  controller: _local,
+                  maxLength: 160,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Local de encontro',
+                    hintText: 'Endereço ou ponto de referência',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: SolicitarAulaViewModel.validarLocal,
                 ),
-                validator: SolicitarAulaViewModel.validarLocal,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _observacoes,
-                maxLength: 300,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Observações (opcional)',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _observacoes,
+                  maxLength: 300,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Observações (opcional)',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              const AvisoAulas(
-                texto: 'A solicitação depende da confirmação do instrutor. Você pode cancelar com pelo menos 12 horas de antecedência. Nenhuma cobrança é realizada nesta demonstração.',
-              ),
+                const SizedBox(height: 16),
+                AvisoAulas(
+                  texto:
+                      'A solicitação depende da confirmação do instrutor. Você pode cancelar com pelo menos ${_viewModel.prazoCancelamento} de antecedência. Nenhuma cobrança é realizada nesta demonstração.',
+                ),
+              ] else
+                AvisoAulas(
+                  texto:
+                      'A solicitação depende da confirmação do instrutor. Você pode cancelar com pelo menos ${_viewModel.prazoCancelamento} de antecedência. Combine o local de encontro com o instrutor.',
+                ),
               if (_viewModel.erro != null) ...[
                 const SizedBox(height: 16),
                 AvisoAulas(texto: _viewModel.erro!, erro: true),
@@ -129,9 +148,9 @@ class _SolicitarAulaScreenState extends State<SolicitarAulaScreen> {
                 label: const Text('Confirmar solicitação'),
               ),
             ],
-          ),
-        ),
+          );
+        },
       ),
-    );
-  }
+    ),
+  );
 }

@@ -1,41 +1,67 @@
 import 'package:flutter/foundation.dart';
 
+import '../../academico/view_models/notificacao_segura.dart';
 import '../models/aula.dart';
 import '../models/disponibilidade.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
+import '../services/regra_aula_exception.dart';
 
 /// RF12 - Lista de disponibilidades semanais do instrutor.
-class DisponibilidadeViewModel extends ChangeNotifier {
+class DisponibilidadeViewModel extends ChangeNotifier with NotificacaoSegura {
   DisponibilidadeViewModel({required this._service, required this.sessao});
 
-  final AulaServiceLocal _service;
+  final AulaService _service;
   final SessaoAulas sessao;
+  List<Disponibilidade> _disponibilidades = const [];
+  String _categoria = '';
+  bool _carregando = false;
+  bool _carregou = false;
   String? _erro;
 
   bool get perfilPermitido => sessao.perfil == PerfilAulas.instrutor;
   String? get erro => _erro;
-  String get categoria => _service.instrutor(sessao.usuarioId).categoria;
+  bool get carregando => _carregando;
 
-  List<Disponibilidade> get disponibilidades =>
-      _service.listarDisponibilidades(sessao.usuarioId);
+  /// Se a lista já foi lida ao menos uma vez com sucesso.
+  bool get carregou => _carregou;
+  String get categoria => _categoria.isEmpty ? 'não informada' : _categoria;
+  List<Disponibilidade> get disponibilidades => _disponibilidades;
+
+  Future<void> carregar() async {
+    if (!perfilPermitido) return;
+    _carregando = true;
+    _erro = null;
+    notificar();
+    try {
+      _categoria = (await _service.instrutor(sessao.usuarioId)).categoria;
+      _disponibilidades = await _service.listarDisponibilidades(
+        sessao.usuarioId,
+      );
+      _carregou = true;
+    } on RegraAulaException catch (erro) {
+      _erro = erro.mensagem;
+    }
+    _carregando = false;
+    notificar();
+  }
 
   /// Remove o intervalo. Retorna false e expõe [erro] se houver aula nele.
-  bool remover(Disponibilidade disponibilidade) {
+  Future<bool> remover(Disponibilidade disponibilidade) async {
     try {
-      _service.removerDisponibilidade(disponibilidade.id, sessao);
+      await _service.removerDisponibilidade(disponibilidade.id, sessao);
+      _disponibilidades = await _service.listarDisponibilidades(
+        sessao.usuarioId,
+      );
       _erro = null;
       return true;
     } on RegraAulaException catch (erro) {
       _erro = erro.mensagem;
       return false;
     } finally {
-      notifyListeners();
+      notificar();
     }
   }
 
   /// Limpa o erro e recarrega a lista após voltar do editor.
-  void atualizar() {
-    _erro = null;
-    notifyListeners();
-  }
+  Future<void> atualizar() => carregar();
 }

@@ -1,34 +1,52 @@
 import 'package:flutter/foundation.dart';
 
+import '../../academico/view_models/notificacao_segura.dart';
 import '../models/aula.dart';
 import '../models/disponibilidade.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
+import '../services/regra_aula_exception.dart';
 
 /// RF12 - Cadastro e edição de um intervalo de disponibilidade.
-class EditarDisponibilidadeViewModel extends ChangeNotifier {
+class EditarDisponibilidadeViewModel extends ChangeNotifier
+    with NotificacaoSegura {
   EditarDisponibilidadeViewModel({
     required this._service,
     required this.sessao,
     this.disponibilidade,
+    this._categoria = '',
   }) : _dia = disponibilidade?.diasSemana ?? DateTime.monday;
 
-  final AulaServiceLocal _service;
+  final AulaService _service;
   final SessaoAulas sessao;
   final Disponibilidade? disponibilidade;
   int _dia;
+  String _categoria;
   String? _erro;
+  bool _salvando = false;
 
   bool get editando => disponibilidade != null;
   String get titulo => editando ? 'Editar horário' : 'Adicionar horário';
   int get dia => _dia;
   String? get erro => _erro;
-  String get categoria => _service.instrutor(sessao.usuarioId).categoria;
+  bool get salvando => _salvando;
+  String get categoria => _categoria;
   int get inicioInicial => disponibilidade?.horario ?? 8 * 60;
   int get fimInicial => disponibilidade?.horaFim ?? 12 * 60;
 
+  /// Lê a categoria atendida, se ainda não foi informada pela tela anterior.
+  Future<void> carregar() async {
+    if (_categoria.isNotEmpty) return;
+    try {
+      _categoria = (await _service.instrutor(sessao.usuarioId)).categoria;
+    } on RegraAulaException catch (erro) {
+      _erro = erro.mensagem;
+    }
+    notificar();
+  }
+
   void selecionarDia(int dia) {
     _dia = dia;
-    notifyListeners();
+    notificar();
   }
 
   /// Converte "HH:mm" em minutos desde 00:00, ou null se inválido.
@@ -55,9 +73,13 @@ class EditarDisponibilidadeViewModel extends ChangeNotifier {
   }
 
   /// Salva o intervalo. Retorna false e expõe [erro] se a regra impedir.
-  bool salvar({required String inicio, required String fim}) {
+  Future<bool> salvar({required String inicio, required String fim}) async {
+    if (_salvando) return false;
+    _salvando = true;
+    _erro = null;
+    notificar();
     try {
-      _service.salvarDisponibilidade(
+      await _service.salvarDisponibilidade(
         sessao,
         Disponibilidade(
           id: disponibilidade?.id ?? 0,
@@ -70,8 +92,10 @@ class EditarDisponibilidadeViewModel extends ChangeNotifier {
       return true;
     } on RegraAulaException catch (erro) {
       _erro = erro.mensagem;
-      notifyListeners();
       return false;
+    } finally {
+      _salvando = false;
+      notificar();
     }
   }
 }

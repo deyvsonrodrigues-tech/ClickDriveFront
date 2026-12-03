@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/aula.dart';
 import '../models/disponibilidade.dart';
-import '../services/aula_service_local.dart';
+import '../services/aula_service.dart';
 import '../view_models/editar_disponibilidade_view_model.dart';
 import 'widgets/aulas_widgets.dart';
 
@@ -12,11 +12,15 @@ class EditarDisponibilidadeScreen extends StatefulWidget {
     required this.service,
     required this.sessao,
     this.disponibilidade,
+    this.categoria = '',
   });
 
-  final AulaServiceLocal service;
+  final AulaService service;
   final SessaoAulas sessao;
   final Disponibilidade? disponibilidade;
+
+  /// Categoria atendida, quando a tela anterior já a conhece.
+  final String categoria;
 
   @override
   State<EditarDisponibilidadeScreen> createState() =>
@@ -29,6 +33,7 @@ class _EditarDisponibilidadeScreenState
     service: widget.service,
     sessao: widget.sessao,
     disponibilidade: widget.disponibilidade,
+    categoria: widget.categoria,
   );
   final _formulario = GlobalKey<FormState>();
   late final _inicio = TextEditingController(
@@ -39,6 +44,12 @@ class _EditarDisponibilidadeScreenState
   );
 
   @override
+  void initState() {
+    super.initState();
+    _viewModel.carregar();
+  }
+
+  @override
   void dispose() {
     _viewModel.dispose();
     _inicio.dispose();
@@ -46,9 +57,10 @@ class _EditarDisponibilidadeScreenState
     super.dispose();
   }
 
-  void _salvar() {
-    if (!_formulario.currentState!.validate()) return;
-    if (_viewModel.salvar(inicio: _inicio.text, fim: _fim.text)) {
+  Future<void> _salvar() async {
+    if (_viewModel.salvando || !_formulario.currentState!.validate()) return;
+    if (await _viewModel.salvar(inicio: _inicio.text, fim: _fim.text) &&
+        mounted) {
       Navigator.pop(context, true);
     }
   }
@@ -120,7 +132,7 @@ class _EditarDisponibilidadeScreenState
             ],
             const SizedBox(height: 24),
             FilledButton.icon(
-              onPressed: _salvar,
+              onPressed: _viewModel.salvando ? null : _salvar,
               icon: const Icon(Icons.save_outlined),
               label: const Text('Salvar disponibilidade'),
             ),

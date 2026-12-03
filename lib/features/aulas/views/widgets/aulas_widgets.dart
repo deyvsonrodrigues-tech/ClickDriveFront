@@ -73,6 +73,42 @@ class AvisoAulas extends StatelessWidget {
   }
 }
 
+/// Estado de carregamento ou de falha (API indisponível, regra violada),
+/// com a opção de tentar novamente.
+class EstadoAulas extends StatelessWidget {
+  const EstadoAulas({super.key, this.erro, required this.aoTentarNovamente});
+
+  /// Mensagem de erro; sem ela, mostra o indicador de carregamento.
+  final String? erro;
+  final VoidCallback aoTentarNovamente;
+
+  @override
+  Widget build(BuildContext context) {
+    final mensagem = erro;
+    if (mensagem == null) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        AvisoAulas(texto: mensagem, erro: true),
+        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: aoTentarNovamente,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Tentar novamente'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class StatusAulaChip extends StatelessWidget {
   const StatusAulaChip({super.key, required this.status});
 
