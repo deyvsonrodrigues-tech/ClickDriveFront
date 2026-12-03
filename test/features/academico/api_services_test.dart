@@ -446,42 +446,48 @@ void main() {
     const instrutor = SessaoAulas(perfil: PerfilAulas.instrutor, usuarioId: 10);
 
     test(
-      'aluno: aulas concluídas do histórico HAL com as avaliações',
+      'aluno: aulas concluídas de /aulas/aluno (sem cache) com as avaliações',
       () async {
         final (api, pedidos) = cliente((p) {
-          if (p.caminho == '/alunos/1/aulas/historico') {
+          if (p.caminho == '/aulas/aluno/1') {
             return json({
-              '_embedded': {
-                'aulaAlunoResponseDTOList': [
-                  {
-                    'id': 3,
-                    'data': '2026-11-26',
-                    'horario': '14:00:00',
-                    'categoriaVeiculo': 'B',
-                    'status': 'CONCLUIDA',
-                    'alunoId': 1,
-                    'alunoNome': 'Mariana Silva',
-                    'instrutorId': 10,
-                    'instrutorNome': 'Carlos Eduardo',
-                    'valorPagamento': 95.0,
-                    'statusPagamento': 'PAGO',
-                  },
-                  {
-                    'id': 4,
-                    'data': '2026-11-28',
-                    'horario': '09:30:00',
-                    'categoriaVeiculo': 'B',
-                    'status': 'CONCLUIDA',
-                    'alunoId': 1,
-                    'alunoNome': 'Mariana Silva',
-                    'instrutorId': 10,
-                    'instrutorNome': 'Carlos Eduardo',
-                    'valorPagamento': null,
-                    'statusPagamento': null,
-                  },
-                ],
-              },
-              'page': {'size': 200, 'totalElements': 2},
+              'content': [
+                {
+                  'id': 3,
+                  'data': '2026-11-26',
+                  'horario': '14:00:00',
+                  'categoriaVeiculo': 'B',
+                  'alunoId': 1,
+                  'instrutorId': 10,
+                  'status': 'CONCLUIDA',
+                },
+                {
+                  'id': 4,
+                  'data': '2026-11-28',
+                  'horario': '09:30:00',
+                  'categoriaVeiculo': 'B',
+                  'alunoId': 1,
+                  'instrutorId': 10,
+                  'status': 'CONCLUIDA',
+                },
+                {
+                  'id': 8,
+                  'data': '2026-12-05',
+                  'horario': '10:00:00',
+                  'categoriaVeiculo': 'B',
+                  'alunoId': 1,
+                  'instrutorId': 10,
+                  'status': 'CONFIRMADA',
+                },
+              ],
+              'totalElements': 3,
+            });
+          }
+          if (p.caminho == '/instrutores/10/profissional') {
+            return json({
+              'instrutorId': 10,
+              'nome': 'Carlos Eduardo',
+              'valorHora': 95.0,
             });
           }
           return json([
@@ -491,10 +497,12 @@ void main() {
         });
 
         final itens = await AvaliacaoServiceApi(api).aulasConcluidas(aluno);
-        expect(pedidos.first.url.queryParameters, {
-          'status': 'CONCLUIDA',
-          'size': '200',
-        });
+        expect(pedidos.first.caminho, '/aulas/aluno/1');
+        expect(pedidos.first.url.queryParameters, {'size': '200'});
+        expect(
+          pedidos.where((p) => p.caminho == '/instrutores/10/profissional'),
+          hasLength(1),
+        );
         expect(itens.map((i) => i.aula.id), [4, 3]); // mais recente primeiro
         expect(itens.first.avaliada, isFalse);
         expect(itens.last.avaliacao!.comentario, 'Ótima');

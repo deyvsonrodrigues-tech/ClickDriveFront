@@ -10,7 +10,8 @@ import 'cliente_api.dart';
 ///
 /// A API só aceita avaliações de aulas que existem no banco dela, então as
 /// aulas concluídas também são lidas da API (somente leitura):
-/// - aluno: `GET /alunos/{id}/aulas/historico?status=CONCLUIDA`;
+/// - aluno: `GET /aulas/aluno/{id}` e o nome de cada instrutor em
+///   `GET /instrutores/{id}/profissional`;
 /// - instrutor: `GET /aulas/instrutor/{id}` e o nome de cada aluno em
 ///   `GET /alunos/{id}`.
 class AvaliacaoServiceApi implements AvaliacaoService {
@@ -18,6 +19,7 @@ class AvaliacaoServiceApi implements AvaliacaoService {
 
   final ClienteApiAcademico _api;
   final Map<int, String> _nomesAlunos = {};
+  final Map<int, (String, double)> _instrutores = {};
 
   static const _tamanhoPagina = '200';
 
@@ -39,21 +41,45 @@ class AvaliacaoServiceApi implements AvaliacaoService {
       ..sort((a, b) => b.aula.inicio.compareTo(a.aula.inicio));
   }
 
+  /// Usa `GET /aulas/aluno/{id}` e não `/alunos/{id}/aulas/historico`: a API
+  /// guarda o histórico em cache e não o limpa quando o instrutor conclui a
+  /// aula, então uma aula recém-concluída não apareceria para avaliação.
   Future<List<Aula>> _aulasDoAluno(int alunoId) async {
     final json = await _api.get(
-      '/alunos/$alunoId/aulas/historico',
-      consulta: {'status': 'CONCLUIDA', 'size': _tamanhoPagina},
+      '/aulas/aluno/$alunoId',
+      consulta: {'size': _tamanhoPagina},
     );
-    return [
+    final concluidas = [
       for (final item in itensDaResposta(json))
-        if (item['status'] == 'CONCLUIDA')
-          _aula(
-            item,
-            alunoNome: item['alunoNome'] as String? ?? '',
-            instrutorNome: item['instrutorNome'] as String? ?? 'Instrutor',
-            valor: (item['valorPagamento'] as num?)?.toDouble() ?? 0,
-          ),
+        if (item['status'] == 'CONCLUIDA') item,
     ];
+    return [
+      for (final item in concluidas)
+        await _aulaDoAluno(item, (item['instrutorId'] as num?)?.toInt() ?? 0),
+    ];
+  }
+
+  Future<Aula> _aulaDoAluno(Map<String, dynamic> item, int instrutorId) async {
+    final (nome, valorHora) = await _instrutor(instrutorId);
+    return _aula(item, alunoNome: '', instrutorNome: nome, valor: valorHora);
+  }
+
+  /// Nome e valor da hora do instrutor (`/instrutores/{id}/profissional`).
+  Future<(String, double)> _instrutor(int instrutorId) async {
+    final emCache = _instrutores[instrutorId];
+    if (emCache != null) return emCache;
+    try {
+      final json = await _api.get(
+        '/instrutores/$instrutorId/profissional',
+      ) as Map<String, dynamic>;
+      return _instrutores[instrutorId] = (
+        json['nome'] as String? ?? 'Instrutor',
+        (json['valorHora'] as num?)?.toDouble() ?? 0,
+      );
+    } on ErroApi catch (erro) {
+      if (erro.semConexao) rethrow;
+      return ('Instrutor', 0.0);
+    }
   }
 
   Future<List<Aula>> _aulasDoInstrutor(int instrutorId) async {
